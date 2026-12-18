@@ -49,12 +49,18 @@ export type PackInfo = {
   file: string
   /** Where to fetch the pack from: 'local' reads the bundled public-domain file /bible/<file>.json. */
   source?: 'scrollmapper' | 'local'
+  /** Full download URL, when the pack comes from neither the scrollmapper
+      catalogue nor the local clone (the World English Bible, converted
+      from eBible USFM into the scrollmapper shape and kept in this repo
+      at packs/WEB.json). */
+  url?: string
 }
 
 export const PACKS: PackInfo[] = [
-  // Public-domain Bibles bundled in public/bible/ (served at /bible/*.json)
+  // Public-domain KJV bundled in public/bible/ (served at /bible/*.json)
   { id: 'local-kjv', abbr: 'KJV', name: 'King James Version', language: 'English', license: 'Public Domain', coverage: 'Full Bible', file: 'en_kjv', source: 'local' },
-  { id: 'local-web', abbr: 'WEB', name: 'World English Bible', language: 'English', license: 'Public Domain', coverage: 'Full Bible', file: 'en_web', source: 'local' },
+  // World English Bible, downloaded once from this repo's packs/WEB.json.
+  { id: 'web', abbr: 'WEB', name: 'World English Bible', language: 'English', license: 'Public Domain', coverage: 'Full Bible', file: 'WEB', url: 'https://raw.githubusercontent.com/toluwanibakare/true-worship/main/packs/WEB.json' },
   { id: 'acv', abbr: 'ACV', name: "A Conservative Version", language: "English", license: "Public Domain", coverage: "Full Bible", file: 'ACV' },
   { id: 'cpdv', abbr: 'CPDV', name: "Catholic Public Domain Version", language: "English", license: "Public Domain", coverage: "Full Bible with Deuterocanon", file: 'CPDV' },
   { id: 'jps', abbr: 'JPS', name: "Jewish Publication Society (1917)", language: "English", license: "Public Domain", coverage: "Old Testament", file: 'JPS' },
@@ -221,7 +227,7 @@ export async function downloadPack(
   info: PackInfo,
   onProgress?: (fraction: number) => void,
 ): Promise<StoredPack> {
-  const url = info.source === 'local' ? `/bible/${info.file}.json` : `${BASE}${info.file}.json`
+  const url = info.url ?? (info.source === 'local' ? `/bible/${info.file}.json` : `${BASE}${info.file}.json`)
   const response = await fetch(url)
   if (!response.ok) {
     throw new Error(`Could not download ${info.name} (the server said ${response.status}).`)
