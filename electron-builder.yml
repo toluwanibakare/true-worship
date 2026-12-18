@@ -27,6 +27,14 @@ win:
   extraResources:
     - from: whisper/win32-x64
       to: whisper/win32-x64
+    # Translation packs staged by scripts/bundle-packs.mjs. Public builds
+    # stage only public-domain KJV and WEB; a private test build can stage
+    # the whole local catalogue. The staged JSON is gitignored, never
+    # committed, so copyrighted text cannot reach the public repo.
+    - from: packs/bundled
+      to: bible-packs
+      filter:
+        - "*.json"
 
 nsis:
   oneClick: false
