@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ScheduleItem, SlideStyle, Theme } from '../../shared/lib/types'
 import { Panel } from '../../shared/components/ui'
 import { SlideView } from '../../shared/components/SlideView'
-import { RESOURCE_MIME, THEME_MIME, decodeResource, type ResourceDrag } from '../../shared/lib/resourceDrag'
+import { BACKGROUND_MIME, RESOURCE_MIME, THEME_MIME, decodeResource, type ResourceDrag } from '../../shared/lib/resourceDrag'
 
 /**
  * Feature: schedule.
@@ -26,6 +26,7 @@ export function SchedulePanel({
   selectedId,
   slideIndex,
   theme,
+  themes,
   backgroundCss,
   layoutId,
   onSelect,
@@ -40,6 +41,7 @@ export function SchedulePanel({
   onReorder,
   onDropResource,
   onDropTheme,
+  onDropBackground,
   onDropFiles,
   slideLabelsFor,
   previewFor,
@@ -48,6 +50,7 @@ export function SchedulePanel({
   selectedId: string | null
   slideIndex: number
   theme: Theme
+  themes?: Theme[]
   backgroundCss?: string
   layoutId?: string
   onSelect: (id: string) => void
@@ -66,6 +69,8 @@ export function SchedulePanel({
   onDropResource: (resource: ResourceDrag, insertIndex: number) => void
   /** A theme dropped onto a schedule item. */
   onDropTheme?: (themeId: string, itemId: string) => void
+  /** A background dropped onto a schedule item. */
+  onDropBackground?: (bg: { css: string; video?: string }, itemId: string) => void
   /** Files dropped from the OS into the schedule. */
   onDropFiles?: (files: FileList, insertIndex: number) => void
   slideLabelsFor: (item: ScheduleItem) => string[]
@@ -105,11 +110,12 @@ export function SchedulePanel({
   const menuItem =
     'block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent dark:hover:bg-slate-800'
 
-  /** True for a drag we can accept: a row of ours, a library resource, a theme, or OS files. */
+  /** True for a drag we can accept: a row of ours, a library resource, a theme, a background, or OS files. */
   const acceptable = (event: React.DragEvent) =>
     dragId !== null ||
     event.dataTransfer.types.includes(RESOURCE_MIME) ||
     event.dataTransfer.types.includes(THEME_MIME) ||
+    event.dataTransfer.types.includes(BACKGROUND_MIME) ||
     event.dataTransfer.types.includes('Files')
 
   /** Carry out a drop at the current gap or onto a target item. */
@@ -124,6 +130,8 @@ export function SchedulePanel({
     const resource = decodeResource(event.dataTransfer.getData(RESOURCE_MIME))
     if (resource?.kind === 'theme') {
       if (targetItemId) onDropTheme?.(resource.id, targetItemId)
+    } else if (resource?.kind === 'background') {
+      if (targetItemId) onDropBackground?.({ css: resource.css, video: resource.video }, targetItemId)
     } else if (resource) {
       onDropResource(resource, at)
     } else if (dragId) {
@@ -202,6 +210,11 @@ export function SchedulePanel({
               const preview = previewFor(item)
               const expanded = expandedId === item.id
               const selected = item.id === selectedId
+              const itemTheme = themes?.find((entry) => entry.id === item.themeId) ?? theme
+              const itemBgCss =
+                item.media?.css ??
+                item.background?.css ??
+                (item.themeId ? itemTheme.background : backgroundCss)
               return (
                 <li
                   key={item.id}
@@ -220,7 +233,7 @@ export function SchedulePanel({
                     if (!acceptable(event)) return
                     event.preventDefault()
                     event.stopPropagation()
-                    if (event.dataTransfer.types.includes(THEME_MIME)) {
+                    if (event.dataTransfer.types.includes(THEME_MIME) || event.dataTransfer.types.includes(BACKGROUND_MIME)) {
                       setDropTargetId(item.id)
                       setDropIndex(null)
                       return
@@ -274,8 +287,8 @@ export function SchedulePanel({
                     >
                       <SlideView
                         lines={preview.slides[0] ?? []}
-                        theme={theme}
-                        backgroundCss={backgroundCss}
+                        theme={itemTheme}
+                        backgroundCss={itemBgCss}
                         layoutId={layoutId}
                         reference={preview.reference}
                         style={preview.styles?.[0]}
@@ -307,8 +320,8 @@ export function SchedulePanel({
                             >
                               <SlideView
                                 lines={preview.slides[index] ?? []}
-                                theme={theme}
-                                backgroundCss={backgroundCss}
+                                theme={itemTheme}
+                                backgroundCss={itemBgCss}
                                 layoutId={layoutId}
                                 reference={preview.reference}
                                 style={preview.styles?.[index]}

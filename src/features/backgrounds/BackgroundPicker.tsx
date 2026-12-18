@@ -8,6 +8,7 @@ import {
 } from './backgrounds'
 import { Button } from '../../shared/components/ui'
 import { ResourceView } from '../../shared/components/ResourceView'
+import { BACKGROUND_MIME, RESOURCE_MIME, encodeResource } from '../../shared/lib/resourceDrag'
 
 /**
  * Feature: backgrounds.
@@ -23,18 +24,33 @@ function Tile({
   active,
   onPick,
   onRemove,
+  onContextMenu,
 }: {
   preset: BackgroundPreset
   active: boolean
   onPick: () => void
   onRemove?: () => void
+  onContextMenu: (event: React.MouseEvent) => void
 }) {
   return (
     <div className="group relative">
       <button
         type="button"
+        draggable
+        onDragStart={(event) => {
+          event.dataTransfer.setData(
+            RESOURCE_MIME,
+            encodeResource({ kind: 'background', css: preset.css, video: preset.video }),
+          )
+          event.dataTransfer.setData(BACKGROUND_MIME, '1')
+          event.dataTransfer.effectAllowed = 'copy'
+        }}
         onClick={onPick}
-        title={preset.name}
+        onContextMenu={(event) => {
+          event.preventDefault()
+          onContextMenu(event)
+        }}
+        title={`${preset.name} - click to apply, right-click for options, or drag onto a schedule item`}
         className={`relative block aspect-video w-full overflow-hidden rounded border-2 ${
           active ? 'border-blue-500' : 'border-transparent hover:border-slate-400'
         }`}
@@ -75,13 +91,31 @@ const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-x-2 gap-y
 
 export function BackgroundPicker({
   activeId,
+  songDefaultId,
+  scriptureDefaultId,
   onPick,
+  onSetSongDefault,
+  onSetScriptureDefault,
 }: {
   activeId: string | null
+  songDefaultId?: string | null
+  scriptureDefaultId?: string | null
   onPick: (preset: BackgroundPreset | null) => void
+  onSetSongDefault?: (preset: BackgroundPreset) => void
+  onSetScriptureDefault?: (preset: BackgroundPreset) => void
 }) {
   const [mine, setMine] = useState<BackgroundPreset[]>([])
+  const [context, setContext] = useState<{ x: number; y: number; preset: BackgroundPreset } | null>(null)
   const api = window.electronAPI
+
+  useEffect(() => {
+    if (!context) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setContext(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [context])
 
   useEffect(() => {
     api?.listBackgrounds().then((files) => setMine(files.map(userBackground)))
@@ -168,6 +202,7 @@ export function BackgroundPicker({
               active={activeId === preset.id}
               onPick={() => onPick(preset)}
               onRemove={preset.id.startsWith('mine:') ? () => remove(preset) : undefined}
+              onContextMenu={(event) => setContext({ x: event.clientX, y: event.clientY, preset })}
             />
           ))}
         </div>
@@ -179,6 +214,68 @@ export function BackgroundPicker({
           </p>
         )}
       </div>
+      {context && (
+        <>
+          <div
+            className="fixed inset-0 z-40"
+            onClick={() => setContext(null)}
+            onContextMenu={(event) => {
+              event.preventDefault()
+              setContext(null)
+            }}
+          />
+          <div
+            className="fixed z-50 w-56 rounded-md border border-slate-300 bg-white py-1 text-slate-900 shadow-lg dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            style={{
+              left: Math.min(context.x, window.innerWidth - 240),
+              top: Math.min(context.y, window.innerHeight - 180),
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                onPick(context.preset)
+                setContext(null)
+              }}
+              className="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-200 dark:hover:bg-slate-800"
+            >
+              {activeId === context.preset.id ? '✓ Make Default' : 'Make Default'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onSetSongDefault?.(context.preset)
+                setContext(null)
+              }}
+              className="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-200 dark:hover:bg-slate-800"
+            >
+              {songDefaultId === context.preset.id ? '✓ Make Song Default' : 'Make Song Default'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onSetScriptureDefault?.(context.preset)
+                setContext(null)
+              }}
+              className="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-200 dark:hover:bg-slate-800"
+            >
+              {scriptureDefaultId === context.preset.id ? '✓ Make Scripture Default' : 'Make Scripture Default'}
+            </button>
+            <div className="my-1 border-t border-slate-200 dark:border-slate-700" />
+            <button
+              type="button"
+              disabled={!context.preset.id.startsWith('mine:')}
+              onClick={() => {
+                remove(context.preset)
+                setContext(null)
+              }}
+              className="block w-full px-3 py-1.5 text-left text-sm text-red-600 hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent dark:text-red-400 dark:hover:bg-slate-800"
+            >
+              Delete
+            </button>
+          </div>
+        </>
+      )}
     </ResourceView>
   )
 }

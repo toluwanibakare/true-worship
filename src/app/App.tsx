@@ -394,6 +394,8 @@ export function App() {
   const [background, setBackground] = useState<BackgroundPreset | null>(
     () => BACKGROUNDS.find((entry) => entry.id === 'deep-rays') ?? null,
   )
+  const [songDefaultBg, setSongDefaultBg] = useState<BackgroundPreset | null>(null)
+  const [scriptureDefaultBg, setScriptureDefaultBg] = useState<BackgroundPreset | null>(null)
   const [logoBackground, setLogoBackground] = useState<{ css?: string; video?: string } | null>(null)
   const [layoutId, setLayoutId] = useState('fullscreen')
   const [alert, setAlert] = useState<MarqueeAlert | null>(null)
@@ -426,6 +428,7 @@ export function App() {
   // The media file on the live output, if any. The ref is read by sendLive in
   // the same tick the state is set, before React has re-rendered.
   const [liveMedia, setLiveMediaState] = useState<MediaLook | null>(null)
+  const [liveItemId, setLiveItemId] = useState<string | null>(null)
   const liveMediaRef = useRef<MediaLook | null>(null)
   // The scripture reference under the live words, kept the same way.
   const [liveReference, setLiveReferenceState] = useState<string | null>(null)
@@ -580,10 +583,11 @@ export function App() {
   // Send an item live, starting at the given slide. Double-clicking a
   // slide in the Preview pane, or a row in the Scriptures table, uses
   // this to go live straight away.
-  const goLiveWith = (target: Preview, labels: string[], index: number) => {
+  const goLiveWith = (target: Preview, labels: string[], index: number, scheduleItemId: string | null = null) => {
     liveFromScriptures.current = false
     const lines = target.slides[index] ?? []
     setLive({ title: target.title, lines })
+    setLiveItemId(scheduleItemId)
     setLiveMedia(target.media ?? null)
     setLiveReference(target.reference ?? null)
     setLiveSlides(target.slides)
@@ -598,7 +602,26 @@ export function App() {
     sendLive(target.title, lines)
   }
 
-  const goLiveSlide = (index: number) => goLiveWith(preview, slideLabels, index)
+  const goLiveSlide = (index: number) => {
+    const item = !customPreview ? selected : undefined
+    const itemTheme = item?.themeId ? themes.find((entry) => entry.id === item.themeId) : undefined
+    const typeDefaultBg =
+      item?.type === 'song' || basePreview.songId
+        ? songDefaultBg
+        : item?.type === 'scripture' || basePreview.reference
+          ? scriptureDefaultBg
+          : null
+    const itemMedia: MediaLook | undefined =
+      preview.media ??
+      (item?.background
+        ? { css: item.background.css, video: item.background.video }
+        : itemTheme
+          ? { css: itemTheme.background, video: itemTheme.backgroundVideo }
+          : typeDefaultBg
+            ? { css: typeDefaultBg.css, video: typeDefaultBg.video }
+            : undefined)
+    goLiveWith({ ...preview, media: itemMedia }, slideLabels, index, item?.id ?? null)
+  }
 
   // Media files show as the whole slide: an image fitted to the screen, or a
   // video, with no words over it.
@@ -1018,11 +1041,28 @@ export function App() {
     const itemPreview = previewForSchedule(item, songs)
     const itemFit = fitForLayout(itemPreview.slides, slideLabelsForItem(item))
     const first = itemFit.slides[0] ?? []
+    const itemTheme = item.themeId ? themes.find((entry) => entry.id === item.themeId) : undefined
+    const typeDefaultBg =
+      item.type === 'song'
+        ? songDefaultBg
+        : item.type === 'scripture'
+          ? scriptureDefaultBg
+          : null
+    const itemMedia: MediaLook | null =
+      itemPreview.media ??
+      (item.background
+        ? { css: item.background.css, video: item.background.video }
+        : itemTheme
+          ? { css: itemTheme.background, video: itemTheme.backgroundVideo }
+          : typeDefaultBg
+            ? { css: typeDefaultBg.css, video: typeDefaultBg.video }
+            : null)
     setSelectedId(id)
     setCustomPreview(null)
     setSlideIndex(0)
     setLive({ title: itemPreview.title, lines: first })
-    setLiveMedia(null)
+    setLiveItemId(id)
+    setLiveMedia(itemMedia)
     setLiveReference(itemPreview.reference ?? null)
     setLiveSlides(itemFit.slides)
     setLiveSlideLabels(itemFit.labels)
@@ -1380,6 +1420,24 @@ export function App() {
       current.map((entry) => (entry.id === itemId ? { ...entry, themeId: droppedThemeId } : entry)),
     )
     setSelectedId(itemId)
+    if (live && liveItemId === itemId && !black && !logo) {
+      const nextTheme = themes.find((entry) => entry.id === droppedThemeId)
+      if (nextTheme) {
+        setLiveMedia({ css: nextTheme.background, video: nextTheme.backgroundVideo })
+        sendLive(live.title, live.lines)
+      }
+    }
+  }
+
+  const applyBackgroundToScheduleItem = (bg: { css: string; video?: string }, itemId: string) => {
+    setSchedule((current) =>
+      current.map((entry) => (entry.id === itemId ? { ...entry, background: bg } : entry)),
+    )
+    setSelectedId(itemId)
+    if (live && liveItemId === itemId && !black && !logo) {
+      setLiveMedia({ css: bg.css, video: bg.video })
+      sendLive(live.title, live.lines)
+    }
   }
 
   const handleDropScheduleFiles = async (files: FileList, insertIndex: number) => {
@@ -1603,6 +1661,7 @@ export function App() {
               selectedId={selectedId}
               slideIndex={slideIndex}
               theme={theme}
+              themes={themes}
               backgroundCss={background?.css}
               layoutId={layoutId}
               onDropResource={dropResource}
@@ -1635,6 +1694,7 @@ export function App() {
               onDuplicateItem={duplicateScheduleItem}
               onReorder={reorderSchedule}
               onDropTheme={applyThemeToScheduleItem}
+              onDropBackground={applyBackgroundToScheduleItem}
               onDropFiles={(files, at) => void handleDropScheduleFiles(files, at)}
               slideLabelsFor={slideLabelsForItem}
             />
@@ -1666,6 +1726,12 @@ export function App() {
             )
             const activeScheduleItem = schedule.find((entry) => entry.id === selectedId)
             const activePreviewTheme = themes.find((entry) => entry.id === activeScheduleItem?.themeId) ?? theme
+            const defaultItemBg =
+              activeScheduleItem?.type === 'song' || basePreview.songId
+                ? (songDefaultBg ?? background)
+                : activeScheduleItem?.type === 'scripture' || basePreview.reference
+                  ? (scriptureDefaultBg ?? background)
+                  : background
             const previewOutput = (
               <OutputPanel
                 title={viewMode === 'live-resource' ? 'Resource Preview' : 'Preview Output'}
@@ -1679,8 +1745,16 @@ export function App() {
                 <SlideEditor
                   lines={slide}
                   theme={activePreviewTheme}
-                  backgroundCss={preview.media?.css ?? (activeScheduleItem?.themeId ? activePreviewTheme.background : background?.css)}
-                  backgroundVideo={preview.media ? preview.media.video : (activePreviewTheme.backgroundVideo ?? background?.video)}
+                  backgroundCss={
+                    preview.media?.css ??
+                    activeScheduleItem?.background?.css ??
+                    (activeScheduleItem?.themeId ? activePreviewTheme.background : defaultItemBg?.css)
+                  }
+                  backgroundVideo={
+                    preview.media
+                      ? preview.media.video
+                      : (activeScheduleItem?.background?.video ?? activePreviewTheme.backgroundVideo ?? defaultItemBg?.video)
+                  }
                   layoutId={layoutId}
                   reference={preview.reference}
                   credit={Math.min(slideIndex, preview.slides.length - 1) === 0 ? preview.credit : undefined}
@@ -1693,10 +1767,11 @@ export function App() {
                 />
               </OutputPanel>
             )
+            const activeLiveTheme = themes.find((entry) => entry.id === schedule.find((s) => s.id === liveItemId)?.themeId) ?? theme
             const livePane = (
               <LivePanel
                 title={liveTitle}
-                theme={theme}
+                theme={activeLiveTheme}
                 slides={liveSlides ?? []}
                 styles={liveStyles}
                 slideLabels={liveSlideLabels}
@@ -1723,7 +1798,7 @@ export function App() {
               >
                 <SlideView
                   lines={liveLines}
-                  theme={theme}
+                  theme={activeLiveTheme}
                   backgroundCss={
                     live === null || black
                       ? '#000000'
@@ -1969,7 +2044,14 @@ export function App() {
               />
             )}
             {tab === 'backgrounds' && (
-              <BackgroundPicker activeId={background?.id ?? null} onPick={setBackground} />
+              <BackgroundPicker
+                activeId={background?.id ?? null}
+                songDefaultId={songDefaultBg?.id ?? null}
+                scriptureDefaultId={scriptureDefaultBg?.id ?? null}
+                onPick={setBackground}
+                onSetSongDefault={setSongDefaultBg}
+                onSetScriptureDefault={setScriptureDefaultBg}
+              />
             )}
             {tab === 'layouts' && (
               <LayoutPicker
