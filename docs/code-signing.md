@@ -1,84 +1,97 @@
-# Windows code signing
+# Code signing policy
 
-Status, 18 December 2026: the Windows installer builds unsigned. The
-workflow passes `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD` secrets to
-electron-builder as `CSC_LINK` and `CSC_KEY_PASSWORD`, and a verify step
-now fails the build if a certificate secret is set but the installer does
-not carry a valid signature. Without the secret it warns and uploads the
-unsigned installer.
+Status, 18 December 2026: True Worship Windows installers are currently
+published unsigned while a SignPath Foundation application is prepared.
+Windows SmartScreen may warn on first download. Choose More info, then
+Run anyway, only for an installer downloaded from this repository's
+GitHub Releases page.
 
-## The .pfx route no longer exists for new certificates
+Free code signing provided by [SignPath.io](https://about.signpath.io),
+certificate by [SignPath Foundation](https://signpath.org).
 
-Since 1 June 2023, CA/Browser Forum rules require the private key for a
-publicly trusted code signing certificate to be generated and kept in
-hardware: a USB token, an HSM, or a cloud signing service. Certificate
-authorities no longer hand out an exportable `.pfx` with the private key,
-for OV or EV. So base64-encoding a `.pfx` into `WIN_CSC_LINK` only works
-with an old certificate issued before that rule. A new certificate means
-choosing a signing service or token, and the workflow changes to match.
+That attribution applies once signing is approved and enabled. Until
+then, no installer should be described as signed by SignPath Foundation.
 
-Certificates issued from 1 March 2026 are also valid for at most 460 days.
-
-## EV does not skip SmartScreen any more
-
-Microsoft removed the EV SmartScreen bypass in 2024. EV and OV installers
-build reputation the same way now, through downloads over time with the
-same publisher identity. Paying the EV premium only to avoid the
-SmartScreen warning is not justified. A signed installer can still warn
-until its file hash and publisher build reputation.
-
-## Routes, cheapest first
-
-Prices checked 18 December 2026 against vendor pages and December 2026
-comparisons. Confirm before paying, prices move.
-
-1. **SignPath Foundation, free.** Free signing for open source projects.
-   True Worship is public and GPL-3.0, which fits the headline rules.
-   Conditions include an OSI-approved licence for every component, no
-   proprietary components except system libraries, an actively maintained
-   project already released in the form to be signed, MFA, and manual
-   approval of every release. Disclose the bundled whisper.cpp binaries
-   and the Grandi/NDI components when applying, they may affect
-   eligibility. The publisher shown to users is SignPath Foundation, not
-   True Worship. Signing runs as a post-build GitHub Actions step, not
-   through `CSC_LINK`.
-2. **Certum Open Source Code Signing in the Cloud, about EUR 49 a year.**
-   For individual open source developers, key in Certum's SimplySign cloud
-   HSM, publisher shows as Open Source Developer plus your name. Official
-   signing is through the SimplySign desktop app with a phone OTP, which
-   does not run unattended on GitHub-hosted runners. Community tools can
-   sign in CI with the TOTP seed, but they are unofficial and the seed is
-   effectively the signing key, so treat that route with care.
-3. **SSL.com IV/OV plus eSigner, about $129 + $180 = $309 a year.**
-   Individual Validation works without a registered company. eSigner is
-   officially supported in CI through CodeSignTool with username,
-   password, credential ID and TOTP secret as GitHub secrets. This is the
-   cheapest officially supported unattended CI route with your own name
-   as publisher.
-4. **Azure Artifact Signing (formerly Trusted Signing), $9.99 a month.**
-   Not available here: individual developers must be in the US or Canada,
-   and organisations must be in a listed set of countries that does not
-   include Nigeria.
-5. **EV certificates, $349 a year and up before key storage.** Not worth
-   it for SmartScreen. EV is for kernel driver submission and enterprise
-   procurement rules.
-
-## Code signing policy
+## What is signed
 
 Only Windows installers built by GitHub Actions from this public
 repository are submitted for signing. Locally built binaries are never
-signed. Release signing is approved by the project maintainer.
+signed. Each signing request is approved manually for a specific
+release. Product name metadata is True Worship and product version
+metadata matches the release version in each build.
+
+## Team roles
+
+- Authors and committers: Toluwani Bakare, repository owner, trusted to
+  modify source code without additional review.
+- Reviewers: Toluwani Bakare reviews every change proposed by people
+  who are not committers, including external pull requests, before
+  merge.
+- Approvers: Toluwani Bakare approves every signing request manually
+  and decides whether a release can be code signed.
+
+All team members must use multi-factor authentication for GitHub and
+SignPath access.
+
+## Privacy policy
+
+This program will not transfer any information to other networked
+systems unless specifically requested by the user or the person
+installing or operating it.
+
+The following user-requested network features send the request needed
+for that feature to the named service:
+
+- Bible lookup can query bible-api.com for public domain translations.
+- Copyrighted Bible translations can be looked up through API.Bible
+  with the user's own API.Bible key. The key is kept on the user's
+  computer and sent to API.Bible to authorise those lookups.
+- Online lyrics search sends the search terms to the lyrics source the
+  app queries and marks community results clearly.
+- The Whisper speech model downloads on first use into the app data
+  folder, from the model host named in the app documentation, and
+  speech recognition then runs locally.
+
+Users are also affected by the privacy policies of bible-api.com,
+API.Bible, the online lyrics source, and the Whisper model host when
+they choose those features. True Worship does not sell user data and
+does not add analytics or advertising trackers to the desktop app.
+
+## Bundled components disclosure
+
+The Windows installer bundles whisper.cpp binaries for local speech
+recognition. whisper.cpp is MIT licensed upstream software, built in
+the GitHub Actions workflow, and its model downloads on first use.
+Unsigned upstream binaries may be included inside a signed installer.
+
+The installer also includes Grandi, Apache-2.0 Node.js bindings for NDI
+output. Grandi bundles NDI SDK files under the NDI SDK License, which
+is not an OSI-approved licence. This is disclosed honestly for the
+SignPath Foundation application because SignPath requires an
+OSI-approved licence for all components and no proprietary components
+except system libraries. True Worship will follow SignPath guidance on
+this component, including removing it, separately handling it, or
+changing the Windows build if required for eligibility.
+
+## Signing routes considered
+
+Since 1 June 2023, new publicly trusted code signing certificates
+cannot be handed out as an exportable .pfx with the private key. The
+key must live on a hardware token, an HSM, or a cloud signing service.
+EV no longer skips SmartScreen, so the EV premium is not justified for
+this project. SignPath Foundation is the first route because True
+Worship is public and GPL-3.0. Paid fallbacks checked on 18 December
+2026 were Certum Open Source cloud signing at about EUR 49 a year and
+SSL.com IV/OV plus eSigner at about $309 a year.
 
 ## Verifying a signed installer
 
 On Windows:
 
 ```powershell
-Get-AuthenticodeSignature .\\True-Worship-<version>-Setup.exe |
+Get-AuthenticodeSignature .\True-Worship-<version>-Setup.exe |
   Format-List Status, SignerCertificate, TimeStamperCertificate
 ```
 
-`Status` must be `Valid`, the publisher must be the expected identity,
-and a timestamp certificate must be present so the signature stays valid
-after the signing certificate expires. electron-builder timestamps with
-the DigiCert RFC 3161 server by default.
+Status must be Valid, the publisher must be the expected identity, and
+a timestamp certificate must be present.
