@@ -128,7 +128,7 @@ export function MenuBar(props: {
         <Item label="Logo" shortcut="Ctrl + L" onClick={run(props.onLogo)} />
         <Item label="Black" shortcut="Ctrl + B" onClick={run(props.onBlack)} />
         <Item label="Clear" shortcut="Ctrl + C" onClick={run(props.onClear)} />
-        <Item label="Live Settings…" onClick={run(props.onLiveSettings)} />
+        <Item label="Settings…" onClick={run(props.onLiveSettings)} />
       </Menu>
       <Menu label="View" open={open === 'view'} onToggle={() => toggle('view')} onClose={close}>
         <Item

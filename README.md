@@ -6,7 +6,7 @@ Free worship presentation software for churches, on Windows, Linux
 and macOS. Own code, own design, with the familiar workflow churches
 already know. Installers (free to download) are the final release phase.
 
-## Features (so far, scaffold stage)
+## Features
 
 - **Schedule** — the ordered service list:
   thumbnail, title and notes line per item, songs expand to show
@@ -18,11 +18,10 @@ already know. Installers (free to download) are the final release phase.
 - **Bible** — scripture lookup by reference and by words, with live
   versions and passages from bible-api.com (public-domain
   translations), one slide per verse, and a + button to add a
-  scripture by hand. 114 translations can also be downloaded whole
-  from "More Available…" and kept offline: every one is public
-  domain or freely licensed, and partial editions are labelled with
-  what they actually contain. Copyrighted favourites (NLT, NKJV,
-  NIV and friends) can be looked up live through API.Bible with
+  scripture by hand. Public-domain translations can also be downloaded
+  whole from "More Available…" and kept offline, and partial editions are
+  labelled with what they actually contain. Copyrighted favourites (NLT,
+  NKJV, NIV and friends) can be looked up live through API.Bible with
   your own free account key; they are never downloaded. See
   `docs/content-api.md`.
 - **Media** — your own images, videos and audio, filtered by kind;
@@ -93,8 +92,18 @@ npm run electron       # run the built desktop app
 
 This machine has no display, so the Electron GUI itself is launched and
 tested on a machine with a screen; the build and the main process files
-are verified here. Packaging installers (Windows, macOS, Linux) is a
-later milestone and is not wired up yet.
+are verified here.
+
+## Packaging
+
+```sh
+npm run pack      # unpacked app directory
+npm run dist:win  # Windows NSIS installer
+```
+
+Windows installer builds are wired in `.github/workflows/windows-installer.yml`.
+The speech engine is bundled via `extraResources`; the Whisper model downloads
+on first use into the app data folder.
 
 ## Website
 

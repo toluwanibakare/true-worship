@@ -75,7 +75,7 @@ src/
    three jobs wants to be split.
 5. **Types live with their feature first.** Only types used by two or more
    features move to `shared/lib/types.ts`.
-7. **The shell follows the conventional worship-software arrangement.** One title bar
+6. **The shell follows the conventional worship-software arrangement.** One title bar
    (window controls, menus, app name, GitHub) and the toolbar on
    top (New, Open, Save, Store, Web, Remote on the left; Go Live,
    Alerts, Logo, Black, Clear, Live on the right). Below: the
@@ -88,12 +88,12 @@ src/
    (`@custom-variant` in `index.css`), `.dark` toggled on `<html>`,
    panels use light classes with `dark:` variants. The title bar is
    inverted: black in light mode, white in dark mode.
-8. **Shortcuts follow the key set operators already know.** The list lives in
+7. **Shortcuts follow the key set operators already know.** The list lives in
    `features/shortcuts/shortcuts.ts`, the dialog in `ShortcutsDialog.tsx`, and one
    window keydown listener in `app/App.tsx` reads its actions
    through a ref so handlers never go stale. Shortcuts never fire
    while typing, and Ctrl + C never hijacks Copy.
-9. **Fonts are widely installed defaults.** Interface: Segoe UI stack in
+8. **Fonts are widely installed defaults.** Interface: Segoe UI stack in
    `index.css`. Slides: Calibri stack on every theme
    (`fontFamily` on `Theme`, carried in the live payload), because
    Calibri and Arial are what operators expect to see. Neither is
@@ -101,24 +101,24 @@ src/
    are thumbnail + title + italic notes line, with expandable song
    slides and double-click to go live. The toolbar splits left
    (file) and right (live controls), icon above label.
-10. **Resource lists are tables.** Songs: Title, Author, Source.
-    Scripture: Translation, Reference, Scripture. Click a row to
-    preview it. The live column header names the live item and its
-    current slide, Prev/Next steppers sit under the live controls,
-    and live slide rows show label plus first line.
-11. **Display font is per theme, picked in the Themes tab.**
+9. **Resource lists are tables.** Songs: Title, Author, Source.
+   Scripture: Translation, Reference, Scripture. Click a row to
+   preview it. The live column header names the live item and its
+   current slide, Prev/Next steppers sit under the live controls,
+   and live slide rows show label plus first line.
+10. **Display font is per theme, picked in the Themes tab.**
     The display follows the theme font, and the picker leads with
     Calibri and Arial. The
     font travels in the live payload, so preview, live monitor
     and projector always match.
-6. **Demo data is clearly marked.** Anything in `shared/lib/demo.ts` is
-   placeholder content (public domain only: KJV text, Amazing Grace).
-   Demo data never ships as if it were a real library.
-7. **Content licensing is part of the code.** Songs and Bibles carry a
-   source field (public-domain, owned, licensed, community). Never bundle
-   a copyrighted lyric or translation without permission or a licence.
-   The legal routes are user import, CCLI SongSelect for licensed
-   churches, and public domain material.
+11. **Demo data is clearly marked.** Anything in `shared/lib/demo.ts` is
+    placeholder content (public domain only: KJV text, Amazing Grace).
+    Demo data never ships as if it were a real library.
+12. **Content licensing is part of the code.** Songs and Bibles carry a
+    source field (public-domain, owned, licensed, community). Never bundle
+    a copyrighted lyric or translation without permission or a licence.
+    The legal routes are user import, CCLI SongSelect for licensed
+    churches, and public domain material.
 
 ## Stack
 
@@ -144,8 +144,10 @@ src/
   projector window).
 - `npm run build` — typecheck and production build.
 - `npm run electron` — run the built desktop app.
-- Packaging installers (electron-builder, Windows NSIS, macOS DMG, Linux
-  AppImage) is a later milestone; it is not wired up yet.
+- Packaging installers: `npm run pack` builds a directory pack; `npm run dist:win`
+  builds the Windows NSIS installer via electron-builder + `electron-builder.yml`.
+  Whisper models download on first listen into `<userData>/whisper-models/` and
+  the engine bundles through `extraResources`. See `.github/workflows/windows-installer.yml`.
 
 ## Adding a feature
 

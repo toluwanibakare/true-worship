@@ -18,6 +18,7 @@ import { ImporterPanel } from '../features/importer/ImporterPanel'
 import { downloadTworship, importFile } from '../features/importer'
 import wasmUrl from '../features/importer/sqlWasmUrl'
 import { DisplayPanel } from '../features/display/DisplayPanel'
+import { SettingsDialog } from '../features/settings/SettingsDialog'
 import { loadDisplaySettings } from '../features/display/displaySettings'
 import { NdiPanel } from '../features/ndi/NdiPanel'
 import { BackgroundPicker } from '../features/backgrounds/BackgroundPicker'
@@ -2095,36 +2096,22 @@ export function App() {
         </Modal>
       )}
       {dialog === 'liveSettings' && (
-        <Modal title="Live Settings" onClose={() => setDialog(null)}>
-          <h3 className="mb-2 text-sm font-semibold">Transition</h3>
-          <label className="mb-6 flex items-center gap-3 text-sm">
-            Fade between slides and when clearing
-            <select
-              value={transitionMs}
-              onChange={(event) => {
-                const next = Number(event.target.value)
-                setTransitionMs(next)
-                try {
-                  localStorage.setItem('tw-transition-ms', String(next))
-                } catch {
-                  // Storage unavailable: the choice lasts until the app closes.
-                }
-              }}
-              className="rounded-md border border-slate-300 bg-white px-2 py-1 dark:border-slate-700 dark:bg-slate-900"
-            >
-              <option value={0}>Off (cut)</option>
-              <option value={150}>Fast</option>
-              <option value={300}>Normal</option>
-              <option value={600}>Slow</option>
-            </select>
-          </label>
-          <h3 className="mb-2 text-sm font-semibold">Display</h3>
-          <DisplayPanel bare />
-          <h3 className="mb-2 mt-6 border-t border-slate-300 pt-4 text-sm font-semibold dark:border-slate-700">
-            NDI Output
-          </h3>
-          <NdiPanel bare />
-        </Modal>
+        <SettingsDialog
+          onClose={() => setDialog(null)}
+          transitionMs={transitionMs}
+          onTransitionMs={(next) => {
+            setTransitionMs(next)
+            try {
+              localStorage.setItem('tw-transition-ms', String(next))
+            } catch {
+              // Storage unavailable: the choice lasts until the app closes.
+            }
+          }}
+          themeMode={themeMode}
+          onThemeMode={setThemeMode}
+          outputPanel={<DisplayPanel bare />}
+          ndiPanel={<NdiPanel bare />}
+        />
       )}
       {dialog === 'import' && (
         <Modal title="Import" onClose={() => setDialog(null)} widthClass="max-w-3xl">
