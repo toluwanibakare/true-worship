@@ -50,7 +50,7 @@ export type PackInfo = {
   /** Where to fetch the pack from: 'local' reads the bundled public-domain file /bible/<file>.json. */
   source?: 'scrollmapper' | 'local'
   /** Full download URL, when the pack comes from neither the scrollmapper
-      catalogue nor the local clone (the World English Bible, converted
+      catalogue nor the bundled files (the World English Bible, converted
       from eBible USFM into the scrollmapper shape and kept in this repo
       at packs/WEB.json). */
   url?: string

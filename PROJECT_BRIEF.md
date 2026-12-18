@@ -55,8 +55,9 @@ for phones, multi-language interface.
 
 ### Bibles
 
-- **Bundled offline:** King James Version and World English Bible
-  (public domain, no licence issues).
+- **Bundled offline:** King James Version (public domain, no licence
+  issues). The World English Bible is downloadable once from `packs/WEB.json`
+  (public domain).
 - **Downloadable packs:** eBible.org translations, including Yoruba, Hausa
   Contemporary, Igbo, Nigerian Pidgin, Fulfulde and other Nigerian
   languages. Each translation ships with its own licence note; some are
