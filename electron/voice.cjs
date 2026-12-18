@@ -14,8 +14,9 @@ const path = require('node:path')
 const crypto = require('node:crypto')
 
 const PORT = 18181
+const SAMPLE_RATE = 16000
 /** Words the model is nudged towards, so "Psalm 23" is not heard as "some 23". */
-const PROMPT = 'Scripture reading: John 3:16, Psalm 23, Romans 8:28, 1 Corinthians 13, Genesis 1:1, Revelation 21.'
+const PROMPT = 'Church scripture reading. John 3:16. Psalm 23. Romans 8:28. 1 Corinthians 13. Genesis 1:1. Revelation 21. 1 John 1:9. Matthew 6:33. Hebrews 11:1. Proverbs 3:5. Next verse. Previous verse. Chapter verse.'
 
 /**
  * The models the app can fetch. They are the MIT-licensed ggml Whisper files
@@ -116,6 +117,37 @@ let child = null
 let ready = null
 let modelName = null
 
+/** 16 kHz mono silence WAV, used to warm the engine (and only to warm it). */
+function silenceWav(seconds = 0.4) {
+  const samples = SAMPLE_RATE * seconds
+  const buffer = Buffer.alloc(44 + samples * 2)
+  buffer.write('RIFF', 0)
+  buffer.writeUInt32LE(36 + samples * 2, 4)
+  buffer.write('WAVEfmt ', 8)
+  buffer.writeUInt32LE(16, 16)
+  buffer.writeUInt16LE(1, 20)
+  buffer.writeUInt16LE(1, 22)
+  buffer.writeUInt32LE(SAMPLE_RATE, 24)
+  buffer.writeUInt32LE(SAMPLE_RATE * 2, 28)
+  buffer.writeUInt16LE(2, 32)
+  buffer.writeUInt16LE(16, 34)
+  buffer.write('data', 36)
+  buffer.writeUInt32LE(samples * 2, 40)
+  return buffer
+}
+
+/** Wake the engine once so the first real clip does not pay graph-init latency. */
+async function warmUp() {
+  try {
+    const form = new FormData()
+    form.append('file', new Blob([silenceWav()], { type: 'audio/wav' }), 'warmup.wav')
+    form.append('response_format', 'json')
+    await fetch(`http://127.0.0.1:${PORT}/inference`, { method: 'POST', body: form, signal: AbortSignal.timeout(15000) })
+  } catch {
+    // Ignored: warmup is best effort.
+  }
+}
+
 async function waitUntilUp(timeoutMs) {
   const until = Date.now() + timeoutMs
   while (Date.now() < until) {
@@ -124,7 +156,7 @@ async function waitUntilUp(timeoutMs) {
       await fetch(`http://127.0.0.1:${PORT}/`)
       return
     } catch {
-      await new Promise((resolve) => setTimeout(resolve, 250))
+      await new Promise((resolve) => setTimeout(resolve, 150))
     }
   }
   throw new Error('The speech engine did not start in time.')
@@ -164,7 +196,10 @@ function start(userData, model = 'base', packaged = false) {
     }
   })
   ready = waitUntilUp(30000).then(
-    () => ({ ok: true, model }),
+    () => {
+      void warmUp()
+      return { ok: true, model }
+    },
     (error) => {
       stop()
       return { ok: false, error: error.message }
@@ -197,12 +232,31 @@ async function transcribe(wav) {
   try {
     const form = new FormData()
     form.append('file', new Blob([wav], { type: 'audio/wav' }), 'clip.wav')
-    form.append('response_format', 'json')
+    form.append('response_format', 'verbose_json')
     form.append('temperature', '0')
-    const res = await fetch(`http://127.0.0.1:${PORT}/inference`, { method: 'POST', body: form })
+    const res = await fetch(`http://127.0.0.1:${PORT}/inference`, {
+      method: 'POST',
+      body: form,
+      signal: AbortSignal.timeout(20000),
+    })
     if (!res.ok) return { ok: false, error: `The speech engine answered ${res.status}.` }
     const data = await res.json()
-    return { ok: true, text: clean(String(data.text ?? '')) }
+    const text = clean(String(data.text ?? ''))
+    if (!text) return { ok: true, text: '' }
+    // Whisper sometimes writes a short phrase over silence or noise. The
+    // verbose response says how sure it was; drop only clear noise, never
+    // a confident short command like "next verse".
+    const segments = Array.isArray(data.segments) ? data.segments : []
+    const words = text.split(/\s+/).filter(Boolean)
+    if (segments.length > 0 && words.length <= 3) {
+      const noiseOnly = segments.every((segment) => {
+        const silence = typeof segment.no_speech_prob === 'number' ? segment.no_speech_prob : 0
+        const logprob = typeof segment.avg_logprob === 'number' ? segment.avg_logprob : 0
+        return silence > 0.7 && logprob < -1
+      })
+      if (noiseOnly) return { ok: true, text: '' }
+    }
+    return { ok: true, text }
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : 'Transcription failed.' }
   }

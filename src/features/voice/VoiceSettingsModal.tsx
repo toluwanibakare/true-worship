@@ -219,6 +219,12 @@ export function VoiceSettingsModal({
               <strong>“Romans 8:28 in the NIV”</strong>.
             </li>
             <li>
+              Control the screen by voice: <strong>“next verse”</strong>,{' '}
+              <strong>“previous verse”</strong>, <strong>“go live”</strong>,{' '}
+              <strong>“dismiss”</strong>, <strong>“pause”</strong> and{' '}
+              <strong>“resume”</strong>.
+            </li>
+            <li>
               If your Bible API key is saved (under <strong>Scriptures → +</strong>), True
               Worship can fetch translations not yet downloaded from the online directory. If a
               translation is available locally, it will prompt you to download it.

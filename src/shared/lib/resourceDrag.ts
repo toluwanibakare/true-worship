@@ -5,11 +5,13 @@
  */
 export const RESOURCE_MIME = 'application/x-true-worship-resource'
 export const THEME_MIME = 'application/x-true-worship-theme'
+export const BACKGROUND_MIME = 'application/x-true-worship-background'
 
 export type ResourceDrag =
   | { kind: 'song'; id: string }
   | { kind: 'scripture'; reference: string; slides: string[][]; version: string }
   | { kind: 'theme'; id: string }
+  | { kind: 'background'; css: string; video?: string }
 
 export const encodeResource = (resource: ResourceDrag) => JSON.stringify(resource)
 
@@ -19,6 +21,7 @@ export function decodeResource(data: string): ResourceDrag | null {
     const value = JSON.parse(data) as ResourceDrag
     if (value.kind === 'song' && typeof value.id === 'string') return value
     if (value.kind === 'theme' && typeof value.id === 'string') return value
+    if (value.kind === 'background' && typeof value.css === 'string') return value
     if (value.kind === 'scripture' && typeof value.reference === 'string' && Array.isArray(value.slides)) {
       return value
     }

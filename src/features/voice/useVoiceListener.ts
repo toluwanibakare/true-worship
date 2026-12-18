@@ -8,10 +8,12 @@ import { useEffect, useRef, useState } from 'react'
  * nothing leaves this computer.
  */
 const SAMPLE_RATE = 16000
-const MIN_SPEECH_MS = 350
-const PAUSE_MS = 700
-const MAX_PHRASE_MS = 12000
-const PRE_ROLL_MS = 300
+const MIN_SPEECH_MS = 220
+const PAUSE_MS = 500
+const MAX_PHRASE_MS = 15000
+const PRE_ROLL_MS = 350
+const CHUNK = 1024
+const LEVEL_MS = 80
 
 function wavOf(samples: Float32Array): ArrayBuffer {
   const buffer = new ArrayBuffer(44 + samples.length * 2)
@@ -35,6 +37,29 @@ function wavOf(samples: Float32Array): ArrayBuffer {
     view.setInt16(44 + i * 2, clipped < 0 ? clipped * 0x8000 : clipped * 0x7fff, true)
   })
   return buffer
+}
+
+/**
+ * Lifts a quiet phrase to a level Whisper hears well, without clipping.
+ * A pastor standing away from the microphone should not need to shout.
+ */
+function boost(samples: Float32Array): Float32Array {
+  let sum = 0
+  let peak = 0
+  for (const value of samples) {
+    sum += value * value
+    const abs = Math.abs(value)
+    if (abs > peak) peak = abs
+  }
+  if (peak < 0.0005) return samples
+  const rms = Math.sqrt(sum / samples.length)
+  const gain = Math.min(6, Math.max(1, 0.12 / Math.max(rms, 0.0005)))
+  if (gain <= 1.05) return samples
+  const out = new Float32Array(samples.length)
+  for (let i = 0; i < samples.length; i += 1) {
+    out[i] = Math.max(-1, Math.min(1, samples[i] * gain))
+  }
+  return out
 }
 
 export type VoiceState = 'off' | 'starting' | 'listening' | 'error'
@@ -84,12 +109,22 @@ export function useVoiceListener(
       setBusy(true)
       while (queue.length > 0 && !cancelled) {
         const clip = queue.shift() as Float32Array
-        const result = await window.electronAPI?.voiceTranscribe(wavOf(clip))
+        const wav = wavOf(clip)
+        let result = await window.electronAPI?.voiceTranscribe(wav)
+        // The engine can stop between phrases (sleep, a crash, a closed
+        // terminal). Start it again and retry the same clip once.
+        if (result && !result.ok && /not running|stopped|did not start/i.test(result.error ?? '')) {
+          const restarted = await window.electronAPI?.voiceStart('base')
+          if (restarted?.ok) result = await window.electronAPI?.voiceTranscribe(wav)
+          else if (restarted?.needs === 'model') setNeedsModel(true)
+        }
         if (cancelled) break
-        if (result?.ok && result.text) onTextRef.current(result.text)
-        else if (result && !result.ok) {
+        if (result?.ok) {
+          setError(null)
+          if (result.text) onTextRef.current(result.text)
+        } else if (result) {
+          // A failed phrase should not end listening: the next one may work.
           setError(result.error ?? 'The speech engine failed.')
-          setState('error')
         }
       }
       working = false
@@ -112,7 +147,7 @@ export function useVoiceListener(
         if (cancelled) return
         context = new AudioContext({ sampleRate: SAMPLE_RATE })
         source = context.createMediaStreamSource(stream)
-        node = context.createScriptProcessor(4096, 1, 1)
+        node = context.createScriptProcessor(CHUNK, 1, 1)
         const mute = context.createGain()
         mute.gain.value = 0
         source.connect(node)
@@ -127,7 +162,18 @@ export function useVoiceListener(
         let speechSamples = 0
         let silentSamples = 0
 
+        const loudEnough = (part: Float32Array) => {
+          let sum = 0
+          for (const value of part) sum += value * value
+          const rms = Math.sqrt(sum / part.length)
+          const { min, mult } = SENSITIVITY_FLOOR[sensitivityRef.current]
+          return rms > Math.max(min, noise * mult)
+        }
+
         const flush = () => {
+          // Drop the trailing silence: Whisper has less audio to chew on,
+          // so it answers sooner and is less likely to invent a tail.
+          while (phrase.length > 1 && !loudEnough(phrase[phrase.length - 1])) phrase.pop()
           const total = phrase.reduce((sum, part) => sum + part.length, 0)
           if (ms(speechSamples) >= MIN_SPEECH_MS && total > 0) {
             const clip = new Float32Array(total)
@@ -136,7 +182,9 @@ export function useVoiceListener(
               clip.set(part, at)
               at += part.length
             }
-            if (queue.length < 3) queue.push(clip)
+            // The newest phrase matters most; drop the oldest waiting one.
+            if (queue.length >= 2) queue.shift()
+            queue.push(boost(clip))
             void drain()
           }
           phrase = []
@@ -145,13 +193,19 @@ export function useVoiceListener(
           speaking = false
         }
 
+        let lastLevelAt = 0
         node.onaudioprocess = (event) => {
           const input = event.inputBuffer.getChannelData(0)
           const chunk = new Float32Array(input)
           let sum = 0
           for (const value of chunk) sum += value * value
           const rms = Math.sqrt(sum / chunk.length)
-          setLevel(Math.min(1, rms * 12))
+          // The meter only needs a few updates a second; the audio loop does not.
+          const now = Date.now()
+          if (now - lastLevelAt >= LEVEL_MS) {
+            lastLevelAt = now
+            setLevel(Math.min(1, rms * 12))
+          }
           const { min, mult } = SENSITIVITY_FLOOR[sensitivityRef.current]
           const threshold = Math.max(min, noise * mult)
           if (rms > threshold) {

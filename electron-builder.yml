@@ -1,0 +1,38 @@
+appId: com.trueworship.app
+productName: True Worship
+copyright: Copyright © 2026 True Worship
+artifactName: True-Worship-${version}-Setup.${ext}
+
+asar: true
+asarUnpack:
+  - node_modules/grandi/**
+  - node_modules/@grandi/**
+
+directories:
+  output: release
+
+files:
+  - dist/**
+  - electron/**
+  - assets/logo/object-logo.png
+  - package.json
+  - "!**/*.map"
+
+win:
+  icon: assets/logo/object-logo.png
+  target:
+    - target: nsis
+      arch:
+        - x64
+  extraResources:
+    - from: whisper/win32-x64
+      to: whisper/win32-x64
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: True Worship
+  uninstallDisplayName: True Worship

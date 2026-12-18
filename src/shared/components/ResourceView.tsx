@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { SearchInput } from './ui'
 import { SOURCE_ICONS } from './sourceIcons'
+import { SearchFieldSelector } from './SearchFieldSelector'
 
 /**
  * The frame every resource tab shares: a search box over a
@@ -57,46 +58,37 @@ export function ResourceView({
           {searchSlot ? (
             searchSlot
           ) : searchFields && onSearchField ? (
-            <div className="flex items-center rounded-md border border-slate-300 bg-slate-200 pl-1.5 dark:border-slate-700 dark:bg-slate-800">
-              <span className="relative flex shrink-0 items-center gap-0.5 text-slate-500 dark:text-slate-400" title={`Search field: ${searchField ?? searchFields[0]}`}>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                  <circle cx="11" cy="11" r="7" />
-                  <path d="M20 20l-4-4" />
-                </svg>
-                <span className="text-[8px]">▼</span>
-                <select
-                  aria-label="Search field"
-                  value={searchField ?? searchFields[0]}
-                  onChange={(event) => onSearchField(event.target.value)}
-                  className="absolute inset-0 w-full cursor-pointer opacity-0"
-                >
-                  {searchFields.map((field) => (
-                    <option key={field} value={field}>
-                      {field}
-                    </option>
-                  ))}
-                </select>
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center rounded-md border border-slate-300 bg-slate-200 dark:border-slate-700 dark:bg-slate-800">
+                <SearchFieldSelector
+                  fields={searchFields}
+                  active={searchField ?? searchFields[0]}
+                  onSelect={onSearchField}
+                />
+                <input
+                  type="text"
+                  value={query}
+                  onChange={(event) => onQuery(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') onSearchSubmit?.()
+                  }}
+                  placeholder={placeholder}
+                  className="min-w-0 flex-1 bg-transparent px-1.5 py-1.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-500"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => onQuery('')}
+                    className="mr-1 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-slate-400 text-[10px] leading-none text-white hover:bg-slate-500 dark:bg-slate-600"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+              <span className="px-1 text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                Mode: {searchField ?? searchFields[0]}
               </span>
-              <input
-                type="text"
-                value={query}
-                onChange={(event) => onQuery(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') onSearchSubmit?.()
-                }}
-                placeholder={placeholder}
-                className="min-w-0 flex-1 bg-transparent px-1.5 py-1.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-500"
-              />
-              {query && (
-                <button
-                  type="button"
-                  aria-label="Clear search"
-                  onClick={() => onQuery('')}
-                  className="mr-1 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-slate-400 text-[10px] leading-none text-white hover:bg-slate-500 dark:bg-slate-600"
-                >
-                  ×
-                </button>
-              )}
             </div>
           ) : (
             <SearchInput value={query} onChange={onQuery} placeholder={placeholder} />

@@ -21,7 +21,10 @@ export type ScriptureCall = {
   alternatives?: ScriptureCall[]
 }
 
-export type VoiceCommand = { kind: 'command'; action: 'next' | 'previous' }
+export type VoiceCommand = {
+  kind: 'command'
+  action: 'next' | 'previous' | 'go-live' | 'dismiss' | 'pause' | 'resume'
+}
 export type TranslationCall = { kind: 'translation'; version: string }
 
 /** [name, chapters has numbered form (1, 2, 3)] */
@@ -30,22 +33,22 @@ const BOOKS: { name: string; aliases: string[]; numbered?: number[]; oneChapter?
   { name: 'Exodus', aliases: ['exodus'] },
   { name: 'Leviticus', aliases: ['leviticus'] },
   { name: 'Numbers', aliases: ['numbers'] },
-  { name: 'Deuteronomy', aliases: ['deuteronomy'] },
+  { name: 'Deuteronomy', aliases: ['deuteronomy', 'deutoronomy'] },
   { name: 'Joshua', aliases: ['joshua'] },
   { name: 'Judges', aliases: ['judges'] },
   { name: 'Ruth', aliases: ['ruth'] },
   { name: 'Samuel', aliases: ['samuel'], numbered: [1, 2] },
   { name: 'Kings', aliases: ['kings'], numbered: [1, 2] },
-  { name: 'Chronicles', aliases: ['chronicles'], numbered: [1, 2] },
+  { name: 'Chronicles', aliases: ['chronicles', 'chronicle'], numbered: [1, 2] },
   { name: 'Ezra', aliases: ['ezra'] },
   { name: 'Nehemiah', aliases: ['nehemiah'] },
   { name: 'Esther', aliases: ['esther'] },
   { name: 'Job', aliases: ['job'] },
   { name: 'Psalms', aliases: ['psalms', 'psalm'] },
   { name: 'Proverbs', aliases: ['proverbs', 'proverb'] },
-  { name: 'Ecclesiastes', aliases: ['ecclesiastes'] },
-  { name: 'Song of Solomon', aliases: ['song of solomon', 'song of songs', 'songs of solomon'] },
-  { name: 'Isaiah', aliases: ['isaiah'] },
+  { name: 'Ecclesiastes', aliases: ['ecclesiastes', 'ecclesiastics'] },
+  { name: 'Song of Solomon', aliases: ['song of solomon', 'song of songs', 'songs of solomon', 'canticles'] },
+  { name: 'Isaiah', aliases: ['isaiah', 'isiah'] },
   { name: 'Jeremiah', aliases: ['jeremiah'] },
   { name: 'Lamentations', aliases: ['lamentations'] },
   { name: 'Ezekiel', aliases: ['ezekiel'] },
@@ -57,27 +60,27 @@ const BOOKS: { name: string; aliases: string[]; numbered?: number[]; oneChapter?
   { name: 'Jonah', aliases: ['jonah'] },
   { name: 'Micah', aliases: ['micah'] },
   { name: 'Nahum', aliases: ['nahum'] },
-  { name: 'Habakkuk', aliases: ['habakkuk'] },
+  { name: 'Habakkuk', aliases: ['habakkuk', 'habbakuk'] },
   { name: 'Zephaniah', aliases: ['zephaniah'] },
   { name: 'Haggai', aliases: ['haggai'] },
-  { name: 'Zechariah', aliases: ['zechariah'] },
+  { name: 'Zechariah', aliases: ['zechariah', 'zachariah'] },
   { name: 'Malachi', aliases: ['malachi'] },
-  { name: 'Matthew', aliases: ['matthew'] },
+  { name: 'Matthew', aliases: ['matthew', 'mathew'] },
   { name: 'Mark', aliases: ['mark'] },
   { name: 'Luke', aliases: ['luke'] },
   { name: 'John', aliases: ['john'], numbered: [1, 2, 3] },
   { name: 'Acts', aliases: ['acts of the apostles', 'acts'] },
-  { name: 'Romans', aliases: ['romans'] },
-  { name: 'Corinthians', aliases: ['corinthians'], numbered: [1, 2] },
-  { name: 'Galatians', aliases: ['galatians'] },
-  { name: 'Ephesians', aliases: ['ephesians'] },
-  { name: 'Philippians', aliases: ['philippians'] },
-  { name: 'Colossians', aliases: ['colossians'] },
-  { name: 'Thessalonians', aliases: ['thessalonians'], numbered: [1, 2] },
+  { name: 'Romans', aliases: ['romans', 'roman'] },
+  { name: 'Corinthians', aliases: ['corinthians', 'corinthian'], numbered: [1, 2] },
+  { name: 'Galatians', aliases: ['galatians', 'galatian'] },
+  { name: 'Ephesians', aliases: ['ephesians', 'ephesian'] },
+  { name: 'Philippians', aliases: ['philippians', 'phillipians', 'philipians', 'philippian'] },
+  { name: 'Colossians', aliases: ['colossians', 'colossian'] },
+  { name: 'Thessalonians', aliases: ['thessalonians', 'thessalonian', 'thessalonains'], numbered: [1, 2] },
   { name: 'Timothy', aliases: ['timothy'], numbered: [1, 2] },
   { name: 'Titus', aliases: ['titus'] },
   { name: 'Philemon', aliases: ['philemon'], oneChapter: true },
-  { name: 'Hebrews', aliases: ['hebrews'] },
+  { name: 'Hebrews', aliases: ['hebrews', 'hebrew'] },
   { name: 'James', aliases: ['james'] },
   { name: 'Peter', aliases: ['peter'], numbered: [1, 2] },
   { name: 'Jude', aliases: ['jude'], oneChapter: true },
@@ -329,7 +332,7 @@ export function parseSpoken(text: string): ScriptureCall | VoiceCommand | Transl
     let sawRange = false
     for (const [i, token] of after.entries()) {
       if (/^\d+$/.test(token)) nums.push(Number(token))
-      else if (token === 'to' || token === 'through' || token === 'until') {
+      else if (token === 'to' || token === 'through' || token === 'until' || token === 'and') {
         if (nums.length > 0 && /^\d+$/.test(after[i + 1] ?? '')) sawRange = true
       }
     }
@@ -364,11 +367,25 @@ export function parseSpoken(text: string): ScriptureCall | VoiceCommand | Transl
     return result
   }
 
-  if (/\b(next|following|forward)( verse| slide| one)?\b/.test(joined) && joined.split(' ').length <= 4) {
+  // Commands must be the whole phrase. "I'll be back" is a lyric, not a
+  // request to go to the previous verse.
+  if (/^(?:please\s+)?(?:go\s+to\s+|take\s+me\s+to\s+|move\s+to\s+)?(next|following|forward)(?:\s+(?:verse|slide|one))?(?:\s+please)?$/.test(joined)) {
     return { kind: 'command', action: 'next' }
   }
-  if (/\b(previous|last|back|before)( verse| slide| one)?\b/.test(joined) && joined.split(' ').length <= 4) {
+  if (/^(?:please\s+)?(?:go\s+to\s+|take\s+me\s+to\s+|move\s+to\s+)?(previous|last|back|before)(?:\s+(?:verse|slide|one))?(?:\s+please)?$/.test(joined)) {
     return { kind: 'command', action: 'previous' }
+  }
+  if (/^(?:please\s+)?(?:go\s+live|show\s+it|put\s+it\s+up|put\s+it\s+live|take\s+it\s+live)(?:\s+please)?$/.test(joined)) {
+    return { kind: 'command', action: 'go-live' }
+  }
+  if (/^(?:please\s+)?(?:dismiss|cancel|never\s*mind|hide\s+it|close\s+it)(?:\s+please)?$/.test(joined)) {
+    return { kind: 'command', action: 'dismiss' }
+  }
+  if (/^(?:please\s+)?(?:pause|hold|pause\s+following|stop\s+following)(?:\s+please)?$/.test(joined)) {
+    return { kind: 'command', action: 'pause' }
+  }
+  if (/^(?:please\s+)?(?:resume|continue|carry\s+on|resume\s+following)(?:\s+please)?$/.test(joined)) {
+    return { kind: 'command', action: 'resume' }
   }
   if (version) {
     return { kind: 'translation', version }

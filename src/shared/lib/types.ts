@@ -59,6 +59,8 @@ export type ScheduleItem = {
   slideStyles?: (SlideStyle | null)[]
   /** Optional theme id applied to this schedule item by dragging a theme onto it. */
   themeId?: string
+  /** Optional background applied to this schedule item by dragging a background onto it. */
+  background?: { css: string; video?: string }
   /** Optional media background for a media schedule item. */
   media?: { css?: string; video?: string }
 }

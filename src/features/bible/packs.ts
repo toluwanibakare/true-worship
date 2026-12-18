@@ -47,38 +47,20 @@ export type PackInfo = {
   coverage: string
   /** File name on the source, without .json. */
   file: string
-  /** Where to fetch the pack from: 'local' reads /bible/<file>.json from the cloned thiagobodruk/bible repo. */
+  /** Where to fetch the pack from: 'local' reads the bundled public-domain file /bible/<file>.json. */
   source?: 'scrollmapper' | 'local'
   /** Full download URL, when the pack comes from neither the scrollmapper
-      catalogue nor the local clone (the World English Bible, converted
+      catalogue nor the bundled files (the World English Bible, converted
       from eBible USFM into the scrollmapper shape and kept in this repo
       at packs/WEB.json). */
   url?: string
 }
 
 export const PACKS: PackInfo[] = [
-  // Local packs from the cloned thiagobodruk/bible repository (/bible/*.json)
+  // Public-domain KJV bundled in public/bible/ (served at /bible/*.json)
   { id: 'local-kjv', abbr: 'KJV', name: 'King James Version', language: 'English', license: 'Public Domain', coverage: 'Full Bible', file: 'en_kjv', source: 'local' },
-  { id: 'local-nlt', abbr: 'NLT', name: 'New Living Translation', language: 'English', license: 'Local (thiagobodruk/bible)', coverage: 'Full Bible', file: 'en_nlt', source: 'local' },
-  { id: 'local-niv', abbr: 'NIV', name: 'New International Version', language: 'English', license: 'Local (thiagobodruk/bible)', coverage: 'Full Bible', file: 'en_niv', source: 'local' },
-  { id: 'local-esv', abbr: 'ESV', name: 'English Standard Version', language: 'English', license: 'Local (thiagobodruk/bible)', coverage: 'Full Bible', file: 'en_esv', source: 'local' },
-  { id: 'local-nkjv', abbr: 'NKJV', name: 'New King James Version', language: 'English', license: 'Local (thiagobodruk/bible)', coverage: 'Full Bible', file: 'en_nkjv', source: 'local' },
-  { id: 'local-nasb', abbr: 'NASB', name: 'New American Standard Bible', language: 'English', license: 'Local (thiagobodruk/bible)', coverage: 'Full Bible', file: 'en_nasb', source: 'local' },
-  { id: 'local-csb', abbr: 'CSB', name: 'Christian Standard Bible', language: 'English', license: 'Local (thiagobodruk/bible)', coverage: 'Full Bible', file: 'en_csb', source: 'local' },
-  { id: 'local-amp', abbr: 'AMP', name: 'Amplified Bible', language: 'English', license: 'Local (thiagobodruk/bible)', coverage: 'Full Bible', file: 'en_amp', source: 'local' },
-  { id: 'local-asv', abbr: 'ASV', name: 'American Standard Version (1901)', language: 'English', license: 'Public Domain', coverage: 'Full Bible', file: 'en_asv', source: 'local' },
-  { id: 'local-bsb', abbr: 'BSB', name: 'Berean Standard Bible', language: 'English', license: 'Public Domain (CC0)', coverage: 'Full Bible', file: 'en_bsb', source: 'local' },
-  { id: 'local-cev', abbr: 'CEV', name: 'Contemporary English Version', language: 'English', license: 'Local (thiagobodruk/bible)', coverage: 'Full Bible', file: 'en_cev', source: 'local' },
-  { id: 'local-darby', abbr: 'Darby', name: 'Darby Bible (1889)', language: 'English', license: 'Public Domain', coverage: 'Full Bible', file: 'en_darby', source: 'local' },
-  { id: 'local-dra', abbr: 'DRC', name: 'Douay-Rheims (Challoner)', language: 'English', license: 'Public Domain', coverage: 'Full Bible', file: 'en_dra', source: 'local' },
-  { id: 'local-fbv', abbr: 'FBV', name: 'Free Bible Version', language: 'English', license: 'Local (thiagobodruk/bible)', coverage: 'Full Bible', file: 'en_fbv', source: 'local' },
-  { id: 'local-gnv', abbr: 'Geneva', name: 'Geneva Bible (1599)', language: 'English', license: 'Public Domain', coverage: 'Full Bible', file: 'en_gnv', source: 'local' },
-  { id: 'local-gnt', abbr: 'GNT', name: 'Good News Translation', language: 'English', license: 'Local (thiagobodruk/bible)', coverage: 'Full Bible', file: 'en_gnt', source: 'local' },
-  { id: 'local-leb', abbr: 'LEB', name: 'Lexham English Bible', language: 'English', license: 'Local (thiagobodruk/bible)', coverage: 'Full Bible', file: 'en_leb', source: 'local' },
-  { id: 'local-lsv', abbr: 'LSV', name: 'Literal Standard Version', language: 'English', license: 'Local (thiagobodruk/bible)', coverage: 'Full Bible', file: 'en_lsv', source: 'local' },
-  { id: 'local-bbe', abbr: 'BBE', name: 'Bible in Basic English', language: 'English', license: 'Public Domain', coverage: 'Full Bible', file: 'en_bbe', source: 'local' },
+  // World English Bible, downloaded once from this repo's packs/WEB.json.
   { id: 'web', abbr: 'WEB', name: 'World English Bible', language: 'English', license: 'Public Domain', coverage: 'Full Bible', file: 'WEB', url: 'https://raw.githubusercontent.com/toluwanibakare/true-worship/main/packs/WEB.json' },
-  { id: 'local-ylt', abbr: 'YLT', name: "Young's Literal Translation (1898)", language: 'English', license: 'Public Domain', coverage: 'Full Bible', file: 'en_ylt98', source: 'local' },
   { id: 'acv', abbr: 'ACV', name: "A Conservative Version", language: "English", license: "Public Domain", coverage: "Full Bible", file: 'ACV' },
   { id: 'cpdv', abbr: 'CPDV', name: "Catholic Public Domain Version", language: "English", license: "Public Domain", coverage: "Full Bible with Deuterocanon", file: 'CPDV' },
   { id: 'jps', abbr: 'JPS', name: "Jewish Publication Society (1917)", language: "English", license: "Public Domain", coverage: "Old Testament", file: 'JPS' },

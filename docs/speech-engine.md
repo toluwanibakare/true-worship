@@ -54,10 +54,13 @@ The engine is only ever started on 127.0.0.1 and only while Listen is on.
 - **Simplified references**: Speak references naturally without saying
   "chapter" or "verse", for example `John 11:25` or `John 11 25` (or
   `John 11 12`, `Psalm 23`, `1 Corinthians 13 4 to 7`).
+- **Commands**: say "next verse", "previous verse", "go live", "dismiss",
+  "pause" or "resume". A command must be the whole phrase, so a sung line
+  like "I'll be back" is not mistaken for "back".
 - **Listen Settings**: Click **Settings** in the Listen bar to choose the
-  default voice translation (defaults to **NKJV**), switch between **Auto**
-  and **Manual** mode, adjust microphone sensitivity, and test your
-  microphone with a live input level bar.
+  default voice translation (defaults to **KJV**, bundled offline), switch
+  between **Auto** and **Manual** mode, adjust microphone sensitivity, and
+  test your microphone with a live input level bar.
 - **Translation fallback**:
   - When a spoken scripture names a translation that is available in True
     Worship's local packs but not yet downloaded, True Worship prompts you

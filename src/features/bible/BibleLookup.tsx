@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ResourceView } from '../../shared/components/ResourceView'
 import { ResourceTable, type Column } from '../../shared/components/ResourceTable'
 import { Modal } from '../../shared/components/Modal'
+import { SearchFieldSelector } from '../../shared/components/SearchFieldSelector'
 import { encodeResource } from '../../shared/lib/resourceDrag'
 import { fetchPassage } from './api'
 import {
@@ -1312,30 +1313,10 @@ function ReferenceBox({
   }
 
   return (
-    <div className="flex items-center rounded-md border border-slate-300 bg-slate-200 pl-1.5 focus-within:border-blue-500 dark:border-slate-700 dark:bg-slate-800">
-      <span
-        className="relative flex shrink-0 items-center gap-0.5 text-slate-500 dark:text-slate-400"
-        title={`Search field: ${field}`}
-      >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-          <circle cx="11" cy="11" r="7" />
-          <path d="M20 20l-4-4" />
-        </svg>
-        <span className="text-[8px]">▼</span>
-        <select
-          aria-label="Search field"
-          value={field}
-          onChange={(event) => onField(event.target.value)}
-          className="absolute inset-0 w-full cursor-pointer opacity-0"
-        >
-          {fields.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </span>
-      <input
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center rounded-md border border-slate-300 bg-slate-200 focus-within:border-blue-500 dark:border-slate-700 dark:bg-slate-800">
+        <SearchFieldSelector fields={fields} active={field} onSelect={onField} />
+        <input
         ref={input}
         type="text"
         aria-label="Book, chapter and verse"
@@ -1400,6 +1381,10 @@ function ReferenceBox({
         }}
         className="min-w-0 flex-1 bg-transparent px-1.5 py-1.5 text-sm text-slate-900 outline-none dark:text-slate-100"
       />
+      </div>
+      <span className="px-1 text-[10px] font-medium text-slate-500 dark:text-slate-400">
+        Mode: {field}
+      </span>
     </div>
   )
 }
