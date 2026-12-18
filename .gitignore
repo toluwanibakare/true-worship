@@ -13,5 +13,9 @@ easyworship-7-screenshots.zip
 # Speech engine builds (from .github/workflows/whisper-engine.yml), bundled by the installer
 /whisper/
 
-# Local clone of thiagobodruk/bible (served via public/bible symlink)
-bible/
+# Local clone of thiagobodruk/bible (working copy; bundled public-domain
+# files live in public/bible)
+/bible/
+
+# electron-builder output
+/release/

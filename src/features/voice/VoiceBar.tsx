@@ -24,6 +24,12 @@ const MODE_KEY = 'tw-voice-mode'
 const DEFAULT_VERSION_KEY = 'tw-voice-default-version'
 const SENSITIVITY_KEY = 'tw-voice-sensitivity'
 
+/** Things Whisper writes over silence or a room, never an instruction. */
+const NOISE = new Set([
+  'thank you', 'thanks', 'thank you for watching', 'thanks for watching',
+  'bye', 'goodbye', 'you', 'amen', 'okay', 'ok', 'mm', 'hmm', 'uh', 'um',
+])
+
 function loadMode(): Mode {
   try {
     return localStorage.getItem(MODE_KEY) === 'manual' ? 'manual' : 'auto'
@@ -34,9 +40,9 @@ function loadMode(): Mode {
 
 function loadDefaultVersion(): string {
   try {
-    return localStorage.getItem(DEFAULT_VERSION_KEY) || 'NKJV'
+    return localStorage.getItem(DEFAULT_VERSION_KEY) || 'KJV'
   } catch {
-    return 'NKJV'
+    return 'KJV'
   }
 }
 
@@ -91,8 +97,11 @@ export function VoiceBar({
   const [paused, setPaused] = useState(false)
   const followingRef = useRef(following)
   followingRef.current = following
+  // A phrase repeated twice in a row should not send the same verse again.
+  const lastAction = useRef<{ key: string; at: number }>({ key: '', at: 0 })
   const index = useMemo(() => buildSongIndex(songs), [songs])
   const titleOf = (id: string) => songs.find((song) => song.id === id)?.title ?? ''
+  const label = (call: ScriptureCall) => referenceOf(call) + (call.version ? ` (${call.version})` : '')
 
   // Changing what is live by hand (or a scripture going live) ends the following.
   useEffect(() => {
@@ -103,6 +112,8 @@ export function VoiceBar({
   const startSong = (id: string, verse: number) => {
     setPendingSong(null)
     setPaused(false)
+    const current = followingRef.current
+    if (current?.id === id && current.verse === verse) return
     setFollowing({ id, title: titleOf(id), verse })
     setLast(`“${titleOf(id)}”`)
     onSong(id, verse)
@@ -134,31 +145,61 @@ export function VoiceBar({
 
   // The latest handlers and mode, read when speech arrives.
   const handle = (text: string) => {
-    setHeard(text)
-    const call = parseSpoken(text)
+    const said = text.trim()
+    const key = said.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim()
+    if (!key || NOISE.has(key)) return
+    // The same short phrase heard again within a second is echo, not a new instruction.
+    const now = Date.now()
+    if (key === lastAction.current.key && now - lastAction.current.at < 1000) return
+    lastAction.current = { key, at: now }
+    setHeard(said)
+    const call = parseSpoken(said)
     if (!call) {
       const current = followingRef.current
       if (current && !paused) {
-        const match = matchPhrase(index, text, current.id)
+        const match = matchPhrase(index, said, current.id)
         const target = match ? nextVerse(index, current.verse, current.id, match) : null
         if (target !== null) {
+          if (target === current.verse) return
           setFollowing({ ...current, verse: target })
           onVerse(current.id, target)
           return
         }
       }
       // A different song, or none yet: it must match clearly.
-      const found = matchPhrase(index, text)
+      const found = matchPhrase(index, said)
       if (!found || found.score < (current ? 0.8 : 0.6) || found.songId === current?.id) return
       if (mode === 'auto') startSong(found.songId, found.verse)
       else setPendingSong({ id: found.songId, title: titleOf(found.songId), verse: found.verse })
       return
     }
-    setFollowing(null)
     if (call.kind === 'command') {
-      if (mode === 'auto') onStep(call.action === 'next' ? 1 : -1)
+      if (call.action === 'pause') {
+        setPaused(true)
+        return
+      }
+      if (call.action === 'resume') {
+        if (following) setPaused(false)
+        return
+      }
+      if (call.action === 'dismiss') {
+        setPending(null)
+        setPendingSong(null)
+        setPendingTranslation(null)
+        setAlternatives([])
+        return
+      }
+      if (call.action === 'go-live') {
+        if (pending) goPending(pending)
+        else if (pendingSong) startSong(pendingSong.id, pendingSong.verse)
+        else if (pendingTranslation) goPendingTranslation(pendingTranslation)
+        return
+      }
+      setFollowing(null)
+      onStep(call.action === 'next' ? 1 : -1)
       return
     }
+    setFollowing(null)
     if (call.kind === 'translation') {
       if (mode === 'auto') {
         setPending(null)
@@ -216,12 +257,15 @@ export function VoiceBar({
     }
   }
 
-  const label = (call: ScriptureCall) => referenceOf(call) + (call.version ? ` (${call.version})` : '')
-  const goPending = () => {
-    if (!pending) return
-    setLast(label(pending))
-    onScripture(pending)
+  const goPending = (call: ScriptureCall) => {
+    setLast(label(call))
+    onScripture(call)
     setPending(null)
+  }
+  const goPendingTranslation = (version: string) => {
+    setLast(version)
+    onTranslation?.(version)
+    setPendingTranslation(null)
   }
   // Tapping another book puts that one live instead.
   const choose = (call: ScriptureCall) => {
@@ -323,7 +367,9 @@ export function VoiceBar({
 
       {!error && !needsModel && (
         <span className="min-w-0 flex-1 truncate text-slate-500 dark:text-slate-400" title={heard}>
-          {heard ? `Heard: “${heard}”` : 'Say a scripture, like “John 3:16”, or start singing a song from your library.'}
+          {heard
+            ? `Heard: “${heard}”`
+            : 'Say “John 3:16”, “next verse”, “go live”, “dismiss”, or start singing a song from your library.'}
           {last && !pending ? ` · Showing ${last}${alternatives.length > 0 ? ' (best guess)' : ''}` : ''}
         </span>
       )}
@@ -375,11 +421,7 @@ export function VoiceBar({
           <span className="font-semibold">Switch to {pendingTranslation}</span>
           <button
             type="button"
-            onClick={() => {
-              setLast(pendingTranslation)
-              onTranslation?.(pendingTranslation)
-              setPendingTranslation(null)
-            }}
+            onClick={() => goPendingTranslation(pendingTranslation)}
             className="rounded-full bg-[#1e40af] px-3 py-0.5 text-xs font-medium text-white hover:bg-blue-800"
           >
             Go Live
@@ -408,7 +450,7 @@ export function VoiceBar({
           )}
           <button
             type="button"
-            onClick={goPending}
+            onClick={() => goPending(pending)}
             className="rounded-full bg-[#1e40af] px-3 py-0.5 text-xs font-medium text-white hover:bg-blue-800"
           >
             Go Live
