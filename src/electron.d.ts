@@ -84,6 +84,8 @@ export type ElectronAPI = {
   voiceStop: () => Promise<void>
   /** Turns a 16 kHz mono WAV clip into text. */
   voiceTranscribe: (wav: ArrayBuffer) => Promise<{ ok: boolean; text?: string; error?: string }>
+  /** Text of a translation pack bundled in the installer, or null when this build does not carry it. */
+  readBundledPack: (file: string) => Promise<string | null>
   ndiStatus: () => Promise<NdiStatus>
   setNdi: (options: NdiOptions) => Promise<NdiStatus>
 }

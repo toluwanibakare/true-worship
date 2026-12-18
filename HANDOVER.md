@@ -45,3 +45,24 @@ Feature-first folders; shared only when a second feature uses it; features never
 - Is there a release target or first church pilot date?
 - Who owns the API.Bible and Hugging Face usage, and code signing certificates?
 - Licence choice: wording moved away from "open source" but the LICENSE file is present, confirm intent.
+
+
+## 2026-12-18 update: bundled translations and update check (v0.19.1)
+
+Root cause of the Windows "failed to fetch" on translation download:
+KJV pointed at `/bible/en_kjv.json` from a local working copy that was
+never packaged, and the installed app loads from `file://`, where a
+relative fetch fails. Fix: packs are staged by
+`scripts/bundle-packs.mjs` into `packs/bundled/` (gitignored),
+electron-builder copies them to `bible-packs/` in the installer
+resources, and the main process serves them over IPC
+(`readBundledPack`). `downloadPack` tries bundled first for every
+pack, then HTTPS with three attempts. Public CI bundles only
+public-domain KJV and WEB (12.7 MB). A private test build stages the
+whole local catalogue with `--all --source <folder>` (109 packs,
+about 852 MB) and must never be committed or published as a public
+release. Update flow: bump version, merge, push a `v*` tag, the
+Windows workflow publishes the installer to GitHub Releases, the app
+checks the latest release at startup and offers the download page,
+and installing over the old copy preserves user data. No silent
+auto-install yet. Detail in `docs/updates.md`.

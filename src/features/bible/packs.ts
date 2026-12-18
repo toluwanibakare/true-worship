@@ -48,7 +48,7 @@ export type PackInfo = {
   /** File name on the source, without .json. */
   file: string
   /** Where to fetch the pack from: 'local' reads the bundled public-domain file /bible/<file>.json. */
-  source?: 'scrollmapper' | 'local'
+  source?: 'scrollmapper' | 'bundled'
   /** Full download URL, when the pack comes from neither the scrollmapper
       catalogue nor the bundled files (the World English Bible, converted
       from eBible USFM into the scrollmapper shape and kept in this repo
@@ -57,10 +57,10 @@ export type PackInfo = {
 }
 
 export const PACKS: PackInfo[] = [
-  // Public-domain KJV bundled in public/bible/ (served at /bible/*.json)
-  { id: 'local-kjv', abbr: 'KJV', name: 'King James Version', language: 'English', license: 'Public Domain', coverage: 'Full Bible', file: 'en_kjv', source: 'local' },
+  // Public-domain KJV bundled inside the installer (bible-packs/KJV.json).
+  { id: 'local-kjv', abbr: 'KJV', name: 'King James Version', language: 'English', license: 'Public Domain', coverage: 'Full Bible', file: 'KJV', source: 'bundled' },
   // World English Bible, downloaded once from this repo's packs/WEB.json.
-  { id: 'web', abbr: 'WEB', name: 'World English Bible', language: 'English', license: 'Public Domain', coverage: 'Full Bible', file: 'WEB', url: 'https://raw.githubusercontent.com/toluwanibakare/true-worship/main/packs/WEB.json' },
+  { id: 'web', abbr: 'WEB', name: 'World English Bible', language: 'English', license: 'Public Domain', coverage: 'Full Bible', file: 'WEB', source: 'bundled', url: 'https://raw.githubusercontent.com/toluwanibakare/true-worship/main/packs/WEB.json' },
   { id: 'acv', abbr: 'ACV', name: "A Conservative Version", language: "English", license: "Public Domain", coverage: "Full Bible", file: 'ACV' },
   { id: 'cpdv', abbr: 'CPDV', name: "Catholic Public Domain Version", language: "English", license: "Public Domain", coverage: "Full Bible with Deuterocanon", file: 'CPDV' },
   { id: 'jps', abbr: 'JPS', name: "Jewish Publication Society (1917)", language: "English", license: "Public Domain", coverage: "Old Testament", file: 'JPS' },
@@ -227,10 +227,32 @@ export async function downloadPack(
   info: PackInfo,
   onProgress?: (fraction: number) => void,
 ): Promise<StoredPack> {
-  const url = info.url ?? (info.source === 'local' ? `/bible/${info.file}.json` : `${BASE}${info.file}.json`)
-  const response = await fetch(url)
-  if (!response.ok) {
-    throw new Error(`Could not download ${info.name} (the server said ${response.status}).`)
+  // Bundled first: the packaged app loads from file://, where fetching
+  // a relative /bible/*.json path fails, so bundled packs are read by
+  // the main process from the installer resources instead. A test
+  // build that bundles the whole catalogue therefore works offline.
+  const bundled = await window.electronAPI?.readBundledPack(info.file).catch(() => null)
+  if (bundled) {
+    onProgress?.(1)
+    return parsePack(info, bundled)
+  }
+  const url = info.url ?? `${BASE}${info.file}.json`
+  let response: Response | null = null
+  let lastError: unknown = null
+  for (let attempt = 0; attempt < 3 && !response; attempt++) {
+    try {
+      const candidate = await fetch(url)
+      if (!candidate.ok) throw new Error(`the server said ${candidate.status}`)
+      response = candidate
+    } catch (error) {
+      lastError = error
+      if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 1000 * (attempt + 1)))
+    }
+  }
+  if (!response) {
+    throw new Error(
+      `Could not download ${info.name}. Check your internet connection and try again. (${lastError instanceof Error ? lastError.message : 'network error'})`,
+    )
   }
   const total = Number(response.headers.get('content-length')) || 0
   const reader = response.body?.getReader()
@@ -256,6 +278,10 @@ export async function downloadPack(
     text = await response.text()
   }
 
+  return parsePack(info, text)
+}
+
+function parsePack(info: PackInfo, text: string): StoredPack {
   const parsed = JSON.parse(text.replace(/^\uFEFF/, '')) as unknown
   const books: string[] = []
   const rows: StoredPack['rows'] = []
