@@ -2,13 +2,20 @@ name: Windows installer
 
 # Builds the first-run Windows NSIS installer with the whisper.cpp speech
 # engine and generated backgrounds included. Run by hand (Actions > Windows
-# installer > Run workflow). The installer is uploaded as a workflow artifact.
+# installer > Run workflow) or by pushing a v* tag. On a tag, the installer
+# is also published to the GitHub release for that tag.
 on:
+  push:
+    tags:
+      - 'v*'
   workflow_dispatch:
     inputs:
       whisper_tag:
         description: whisper.cpp release tag to build
         default: v1.9.5
+
+permissions:
+  contents: write
 
 jobs:
   windows:
@@ -47,7 +54,7 @@ jobs:
       - name: Build whisper-server for win32-x64
         shell: bash
         run: |
-          git clone --depth 1 --branch "${{ inputs.whisper_tag }}" https://github.com/ggml-org/whisper.cpp.git whisper.cpp
+          git clone --depth 1 --branch "${{ inputs.whisper_tag || 'v1.9.5' }}" https://github.com/ggml-org/whisper.cpp.git whisper.cpp
           cd whisper.cpp
           cmake -B build -DCMAKE_BUILD_TYPE=Release -DWHISPER_BUILD_TESTS=OFF -DBUILD_SHARED_LIBS=ON -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON -DGGML_NATIVE=OFF
           cmake --build build --config Release --target whisper-server -j 4
@@ -65,6 +72,17 @@ jobs:
       - name: Build frontend
         run: npm run build
 
+      - name: Bundle public translation packs
+        shell: bash
+        run: |
+          npm run bundle-packs
+          ls -la packs/bundled
+          count=$(find packs/bundled -maxdepth 1 -name '*.json' | wc -l | tr -d ' ')
+          echo "Bundled pack count: $count"
+          test "$count" -eq 2
+          test -f packs/bundled/KJV.json
+          test -f packs/bundled/WEB.json
+
       - name: Build Windows installer
         run: npx electron-builder --win nsis --publish never
 
@@ -73,3 +91,30 @@ jobs:
           name: true-worship-windows-installer
           path: release/*.exe
           if-no-files-found: error
+
+      - name: Publish GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          version="${tag#v}"
+          cat > release-notes.md <<EOF
+          True Worship is a free worship presentation app for churches.
+
+          Download True-Worship-${version}-Setup.exe below to install it on Windows.
+
+          Please note: this installer is unsigned for now. Windows SmartScreen may show a warning when you run it. Only if you downloaded the installer from this release page, click "More info" and then "Run anyway" to continue. Do not run copies obtained from other sources.
+
+          We are working toward code signing. You can read our code signing policy here: https://github.com/toluwanibakare/true-worship/blob/main/docs/code-signing.md
+
+          Bundled Bible translation packs: KJV and WEB only.
+          EOF
+          ls -la release/*.exe
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" release/*.exe --clobber
+            gh release edit "$tag" --title "True Worship $tag" --notes-file release-notes.md --latest
+          else
+            gh release create "$tag" release/*.exe --title "True Worship $tag" --notes-file release-notes.md --latest
+          fi
