@@ -481,6 +481,22 @@ registerLibrary({
   title: 'Add media',
 })
 
+// Translation packs bundled in the installer (extraResources bible-packs/).
+// The renderer cannot fetch them itself: the packaged app loads from
+// file://, where a relative fetch fails. Only a plain pack file name is
+// accepted, so this can never read outside the packs folder.
+ipcMain.handle('bible-pack-read', async (_event, file) => {
+  if (typeof file !== 'string' || !/^[A-Za-z0-9_-]+$/.test(file)) return null
+  const dir = app.isPackaged
+    ? path.join(process.resourcesPath, 'bible-packs')
+    : path.join(__dirname, '..', 'packs', 'bundled')
+  try {
+    return await fs.promises.readFile(path.join(dir, `${file}.json`), 'utf8')
+  } catch {
+    return null
+  }
+})
+
 ipcMain.handle('get-displays', () => listDisplays())
 ipcMain.handle('voice-start', (_event, model) => voice.start(app.getPath('userData'), model, app.isPackaged))
 ipcMain.handle('voice-model-status', (_event, model) => voice.modelStatus(app.getPath('userData'), model))
@@ -521,6 +537,7 @@ app.whenReady().then(() => {
   })
 
   createOperatorWindow()
+  void checkForUpdate()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createOperatorWindow()
   })
@@ -535,3 +552,37 @@ app.on('before-quit', () => {
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
 })
+
+// Update check: ask GitHub for the latest release once at startup and
+// offer the download page when it is newer than this build. Installing
+// the new Setup over the old one keeps user data, which lives in
+// userData and IndexedDB, not in the install folder. Silent on any
+// failure, and never in development.
+async function checkForUpdate() {
+  if (!app.isPackaged) return
+  try {
+    const response = await net.fetch(
+      'https://api.github.com/repos/toluwanibakare/true-worship/releases/latest',
+      { headers: { Accept: 'application/vnd.github+json' } },
+    )
+    if (!response.ok) return
+    const release = await response.json()
+    const latest = String(release.tag_name ?? '').replace(/^v/, '')
+    const current = app.getVersion()
+    const newer =
+      latest.split('.').map(Number).join('.') !== current &&
+      latest.localeCompare(current, undefined, { numeric: true }) > 0
+    if (!newer || !release.html_url) return
+    const { response: choice } = await dialog.showMessageBox({
+      type: 'info',
+      message: `True Worship ${latest} is available.`,
+      detail: 'Download the new installer and run it over this version. Your songs, schedules and downloaded Bibles stay where they are.',
+      buttons: ['Open download page', 'Later'],
+      defaultId: 0,
+      cancelId: 1,
+    })
+    if (choice === 0) await shell.openExternal(release.html_url)
+  } catch {
+    // Offline or GitHub unreachable: say nothing, try again next launch.
+  }
+}

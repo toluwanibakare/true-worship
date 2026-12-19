@@ -40,6 +40,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
   voiceStop: () => ipcRenderer.invoke('voice-stop'),
   voiceTranscribe: (wav) => ipcRenderer.invoke('voice-transcribe', wav),
+  readBundledPack: (file) => ipcRenderer.invoke('bible-pack-read', file),
   ndiStatus: () => ipcRenderer.invoke('ndi-status'),
   setNdi: (options) => ipcRenderer.invoke('ndi-set', options),
 })

@@ -19,3 +19,7 @@ easyworship-7-screenshots.zip
 
 # electron-builder output
 /release/
+
+# Staged translation packs for the installer (scripts/bundle-packs.mjs).
+# Never commit these: a private test build may stage copyrighted packs.
+packs/bundled/*.json
