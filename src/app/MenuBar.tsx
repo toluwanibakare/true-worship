@@ -92,6 +92,8 @@ export function MenuBar(props: {
   onBlack: () => void
   onClear: () => void
   onShowShortcuts: () => void
+  onSearchForUpdates: () => void
+  onAbout: () => void
 }) {
   const [open, setOpen] = useState<string | null>(null)
   const [colorOpen, setColorOpen] = useState(false)
@@ -183,6 +185,8 @@ export function MenuBar(props: {
       </Menu>
       <Menu label="Help" open={open === 'help'} onToggle={() => toggle('help')} onClose={close}>
         <Item label="Keyboard Shortcuts…" shortcut="?" onClick={run(props.onShowShortcuts)} />
+        <Item label="Search for updates…" onClick={run(props.onSearchForUpdates)} />
+        <Item label="About True Worship" onClick={run(props.onAbout)} />
       </Menu>
     </nav>
   )

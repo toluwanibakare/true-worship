@@ -1,6 +1,6 @@
 appId: com.trueworship.app
 productName: True Worship
-copyright: Copyright © 2026 True Worship
+copyright: Copyright © 2026 Zyntract Solutions
 artifactName: True-Worship-${version}-Setup.${ext}
 
 asar: true
@@ -11,15 +11,31 @@ asarUnpack:
 directories:
   output: release
 
+# Translation packs staged by scripts/bundle-packs.mjs. Public builds
+# stage only public-domain KJV and WEB; a private inhouse test build can
+# stage the whole local catalogue. The staged JSON is gitignored, never
+# committed, so copyrighted text cannot reach the public repo.
+extraResources:
+  - from: packs/bundled
+    to: bible-packs
+    filter:
+      - "*.json"
+
 files:
   - dist/**
   - electron/**
   - assets/logo/object-logo.png
+  - assets/logo/logo.png
   - package.json
   - "!**/*.map"
 
 win:
   icon: assets/logo/object-logo.png
+  # Publisher metadata for Apps list and file properties. This does not
+  # sign the installer: SmartScreen and UAC still say Unknown publisher
+  # until a code signing certificate issued to Zyntract Solutions signs it.
+  signtoolOptions:
+    publisherName: Zyntract Solutions
   target:
     - target: nsis
       arch:
@@ -27,16 +43,9 @@ win:
   extraResources:
     - from: whisper/win32-x64
       to: whisper/win32-x64
-    # Translation packs staged by scripts/bundle-packs.mjs. Public builds
-    # stage only public-domain KJV and WEB; a private test build can stage
-    # the whole local catalogue. The staged JSON is gitignored, never
-    # committed, so copyrighted text cannot reach the public repo.
-    - from: packs/bundled
-      to: bible-packs
-      filter:
-        - "*.json"
 
 nsis:
+  license: build/license.txt
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true

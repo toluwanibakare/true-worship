@@ -31,6 +31,8 @@ import {
   resolveJumpSequence,
 } from '../features/shortcuts/shortcuts'
 import { MenuBar, type ThemeMode, type ViewMode } from './MenuBar'
+import { UpdateDialog } from './UpdateDialog'
+import { AboutDialog } from './AboutDialog'
 import { TitleBar } from './TitleBar'
 import { PreviewPanel } from '../features/preview/PreviewPanel'
 import { OutputPanel } from '../shared/components/OutputPanel'
@@ -409,6 +411,8 @@ export function App() {
   const [logo, setLogo] = useState(false)
   const [customPreview, setCustomPreview] = useState<Preview | null>(null)
   const [showShortcuts, setShowShortcuts] = useState(false)
+  const [showUpdates, setShowUpdates] = useState(false)
+  const [showAbout, setShowAbout] = useState(false)
   const [dialog, setDialog] = useState<Dialog | null>(null)
   // The Preview Output's title bar, where the slide text formatting bar is drawn.
   const [toolbarHost, setToolbarHost] = useState<HTMLElement | null>(null)
@@ -1559,6 +1563,8 @@ export function App() {
             onImport={() => setDialog('import')}
             onLiveSettings={() => setDialog('liveSettings')}
             onShowShortcuts={() => setShowShortcuts(true)}
+            onSearchForUpdates={() => setShowUpdates(true)}
+            onAbout={() => setShowAbout(true)}
           />
           }
         />
@@ -2072,7 +2078,7 @@ export function App() {
 
       <footer className="flex items-center justify-between border-t border-slate-300 px-4 py-1.5 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
         <span>True Worship {__APP_VERSION__} · {schedule.length} items in schedule</span>
-        <span>Built by TMB</span>
+        <span>powered by Zyntract Solutions</span>
       </footer>
 
       {dialog === 'alerts' && (
@@ -2151,6 +2157,8 @@ export function App() {
         />
       )}
       <ShortcutsDialog open={showShortcuts} onClose={() => setShowShortcuts(false)} />
+      <UpdateDialog open={showUpdates} onClose={() => setShowUpdates(false)} />
+      <AboutDialog open={showAbout} onClose={() => setShowAbout(false)} />
     </div>
   )
 }
