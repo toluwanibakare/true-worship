@@ -1,0 +1,80 @@
+True Worship Licence Agreement
+
+powered by Zyntract Solutions
+Publisher: Zyntract Solutions
+
+Please read this agreement before installing True Worship. By clicking
+Next, you agree to it. If you do not agree, click Cancel to exit the
+installer.
+
+1. The app licence
+
+True Worship is free software, licensed under the GNU General Public
+License version 3 (GPL-3.0). You may use, copy, study, modify and
+redistribute the app under the terms of that licence. Nothing in this
+agreement adds a restriction that the GPL-3.0 does not allow, and where
+this summary and the GPL-3.0 differ, the GPL-3.0 controls. The full
+licence text is in the LICENSE file with the app source code at
+https://github.com/toluwanibakare/true-worship
+
+2. Bible translations
+
+Bible translation texts remain the property of their respective owners
+and publishers. A translation included with the app, downloaded through
+the app, or added by you is provided under its own licence or terms,
+which are shown with the translation where the app knows them. Public
+domain translations are free for everyone to use. For any other
+translation, you are responsible for making sure your use, including
+projecting verses in a service and any recording or livestream of that
+service, is allowed by the rights owner. In an inhouse test build,
+translations are bundled for inhouse testing only, and bundling them
+does not transfer any right in those texts or grant a licence that the
+rights owner has not given.
+
+3. Songs, media and other content you add
+
+You are responsible for the rights to every song, lyric, image, video
+and other file you import, create or project with True Worship,
+including any church licence you need, such as a CCLI licence, for the
+songs you use. Zyntract Solutions does not grant you any right in
+content that belongs to someone else.
+
+4. Third party software
+
+True Worship may incorporate third party software and services, such as
+Electron, Chromium, Node.js, whisper.cpp, Grandi and the NDI SDK, and
+online services you choose to use, such as bible-api.com and API.Bible.
+Your use of third party software is subject to the terms and conditions
+of that third party. The third party provider is responsible for its
+own software and services. Zyntract Solutions has no obligation to
+support third party software, is not liable for any claim or damage
+arising from third party software or services, and disclaims all
+warranties for third party software and services, express or implied.
+
+5. No warranty
+
+True Worship is provided as is, without warranty of any kind, express
+or implied, including fitness for a particular purpose. You use it at
+your own risk. To the fullest extent allowed by law, Zyntract Solutions
+is not liable for any loss or damage arising from the use of the app,
+including a service that is interrupted. Keep your own backups of your
+schedules, songs and settings. This section is subject to the warranty
+terms of the GPL-3.0.
+
+6. Privacy and your data
+
+Your schedules, songs, settings and downloaded Bibles are stored on your
+computer. True Worship does not sell user data and does not add
+analytics or advertising trackers to the desktop app. The app only
+contacts a network service when you use a feature that needs it, such
+as searching for updates, an online Bible lookup, an online lyrics
+search, or downloading a speech model, and then it sends only the
+request that feature needs. The privacy note is at
+https://github.com/toluwanibakare/true-worship/blob/main/docs/code-signing.md
+
+7. Publisher
+
+True Worship is powered by Zyntract Solutions. The publisher of this
+installer is Zyntract Solutions.
+
+By clicking Next, you agree to this agreement.

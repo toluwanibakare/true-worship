@@ -51,6 +51,17 @@ export type UserMedia = {
   url: string
 }
 
+export type UpdateCheckResult = {
+  ok: boolean
+  current: string
+  latest: string | null
+  updateAvailable?: boolean
+  inhouseTest: boolean
+  releaseUrl?: string | null
+  asset?: { name: string; size: number; url: string; digest?: string | null } | null
+  error?: string
+}
+
 export type ElectronAPI = {
   isElectron: true
   openLiveWindow: (settings?: DisplaySettings) => void
@@ -86,6 +97,11 @@ export type ElectronAPI = {
   voiceTranscribe: (wav: ArrayBuffer) => Promise<{ ok: boolean; text?: string; error?: string }>
   /** Text of a translation pack bundled in the installer, or null when this build does not carry it. */
   readBundledPack: (file: string) => Promise<string | null>
+  /** Help > Search for updates: real GitHub latest release, honest on failure. */
+  searchForUpdates: () => Promise<UpdateCheckResult>
+  /** Downloads the Setup exe, verifies it, and opens it. User confirms in the installer. */
+  downloadAndInstallUpdate: () => Promise<{ ok: boolean; message?: string; error?: string }>
+  onUpdateProgress: (callback: (fraction: number) => void) => () => void
   ndiStatus: () => Promise<NdiStatus>
   setNdi: (options: NdiOptions) => Promise<NdiStatus>
 }

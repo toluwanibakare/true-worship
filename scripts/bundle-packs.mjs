@@ -60,5 +60,25 @@ if (all) {
   stage('WEB', path.join(root, 'packs/WEB.json'))
 }
 
+if (all) {
+  // Extra locally held packs (en_nlt, en_niv and friends) stage too when
+  // the local folder actually has them. Absent files are reported, never
+  // invented: the manifest below says exactly what is inside.
+  for (const name of readdirSync(source)) {
+    if (!/^en_[a-z0-9]+\.json$/i.test(name)) continue
+    const file = name.replace(/\.json$/i, '')
+    if (!staged.includes(file)) stage(file, path.join(source, name))
+  }
+}
+
+const manifest = staged.map((file) => ({
+  file,
+  bytes: statSync(path.join(outDir, `${file}.json`)).size,
+}))
+if (all) writeFileSync(
+  path.join(outDir, 'MANIFEST.json'),
+  JSON.stringify({ build: all ? 'INHOUSE TEST' : 'public', count: staged.length, packs: manifest }, null, 2),
+)
+
 const bytes = staged.reduce((sum, file) => sum + statSync(path.join(outDir, `${file}.json`)).size, 0)
 console.log(`staged ${staged.length} packs, ${(bytes / 1048576).toFixed(1)} MB: ${staged.join(', ')}`)

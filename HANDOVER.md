@@ -66,3 +66,40 @@ Windows workflow publishes the installer to GitHub Releases, the app
 checks the latest release at startup and offers the download page,
 and installing over the old copy preserves user data. No silent
 auto-install yet. Detail in `docs/updates.md`.
+
+## 2026-12-23 update: inhouse test, Help menu, publisher, splash logo
+
+Help menu now has Search for updates and About True Worship. Search for
+updates checks the real GitHub latest release (API first, releases page
+redirect fallback when the API rate-limits), compares versions, shows
+current and latest, and on a newer release downloads the Setup exe to
+the app data updates folder, verifies size and SHA-256 when GitHub
+provides a digest, then opens the installer for the user to confirm.
+Logic lives in `electron/update.cjs`, tests in `scripts/test-update.mjs`.
+When the bundled pack count is over 2 the build is treated as the
+inhouse test build and the update dialog and startup check warn that
+updating installs the public KJV and WEB only build.
+
+Publisher metadata is Zyntract Solutions: package author, copyright,
+and `win.signtoolOptions.publisherName` in `electron-builder.yml`.
+In-app credit is the exact wording "powered by Zyntract Solutions" in
+the footer, splash, About modal and website footer. Metadata does not
+sign anything: SmartScreen and UAC still say Unknown publisher until a
+code signing certificate issued to Zyntract Solutions signs the
+installer. SignPath declined on 2026-12-19.
+
+Splash logo root cause: `electron/splash.html` loads
+`../assets/logo/logo.png`, but electron-builder only packaged
+`assets/logo/object-logo.png`, so the splash image was missing in the
+installed app. `assets/logo/logo.png` is now in `files`, verified in
+the packaged asar and by rendering the splash.
+
+Inhouse test build: `VITE_INHOUSE_TEST=1` adds the locally held
+en_* catalogue entries (NLT, NIV, ESV, NKJV and friends) to the pack
+list, and `scripts/bundle-packs.mjs --all --source <folder>` stages
+every catalogue pack plus any en_*.json present in that folder, with a
+MANIFEST.json. On 2026-12-23 the local raw-scrollmapper folder held
+the 109 catalogue packs (851.6 MB) and no en_*.json files, so NLT and
+the other en_* texts were not inside that build. They stage
+automatically once the en_*.json files are in the source folder.
+Never commit staged packs or publish an inhouse installer.

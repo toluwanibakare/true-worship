@@ -14,12 +14,38 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 const ndi = require('./ndi.cjs')
+const updater = require('./update.cjs')
 const voice = require('./voice.cjs')
 
 const isDev = process.env.TW_DEV === '1'
-
 let operatorWindow = null
 let liveWindow = null
+
+// One session at a time. A second launch tells the user, brings the open
+// session to the front, and exits instead of opening a rival copy that
+// could fight over the same library and projector.
+const gotSingleInstanceLock = app.requestSingleInstanceLock()
+if (!gotSingleInstanceLock) {
+  app.whenReady().then(async () => {
+    await dialog.showMessageBox({
+      type: 'info',
+      title: 'True Worship',
+      message: 'True Worship is already running. Close the open session first, then try again.',
+      buttons: ['OK'],
+      defaultId: 0,
+    })
+    app.quit()
+  })
+} else {
+  app.on('second-instance', () => {
+    if (operatorWindow && !operatorWindow.isDestroyed()) {
+      if (operatorWindow.isMinimized()) operatorWindow.restore()
+      operatorWindow.show()
+      operatorWindow.focus()
+    }
+  })
+}
+
 /** The display settings the live window was last given, re-applied when screens change. */
 let liveSettings = { displayId: 'auto', fullscreen: true, alwaysOnTop: false }
 /** True while the live window is a normal window because no projector is connected. */
@@ -497,6 +523,63 @@ ipcMain.handle('bible-pack-read', async (_event, file) => {
   }
 })
 
+function bundledPacksDir() {
+  return app.isPackaged
+    ? path.join(process.resourcesPath, 'bible-packs')
+    : path.join(__dirname, '..', 'packs', 'bundled')
+}
+
+// The inhouse test build bundles every locally held translation, far more
+// than the public KJV and WEB. That is how the update flow knows to warn
+// that updating replaces it with the public build.
+async function isInhouseTestBuild() {
+  try {
+    const names = await fs.promises.readdir(bundledPacksDir())
+    return names.filter((name) => name.endsWith('.json')).length > 2
+  } catch {
+    return false
+  }
+}
+
+let lastUpdateCheck = null
+ipcMain.handle('update-search', async () => {
+  lastUpdateCheck = await updater.checkForUpdate({
+    currentVersion: app.getVersion(),
+    inhouseTest: await isInhouseTestBuild(),
+    fetchImpl: (url, options) => net.fetch(url, options),
+  })
+  return lastUpdateCheck
+})
+
+ipcMain.handle('update-download-install', async (event) => {
+  // Re-check so a stale dialog can never install the wrong release.
+  const check = await updater.checkForUpdate({
+    currentVersion: app.getVersion(),
+    inhouseTest: await isInhouseTestBuild(),
+    fetchImpl: (url, options) => net.fetch(url, options),
+  })
+  lastUpdateCheck = check
+  if (!check.ok) return { ok: false, error: check.error }
+  if (!check.updateAvailable) {
+    return { ok: false, error: `Version ${check.current} is already the latest release. Nothing was downloaded.` }
+  }
+  const outcome = await updater.downloadUpdate({
+    asset: check.asset,
+    folder: path.join(app.getPath('userData'), 'updates'),
+    fetchImpl: (url, options) => net.fetch(url, options),
+    onProgress: (fraction) => event.sender.send('update-progress', fraction),
+  })
+  if (!outcome.ok) return outcome
+  const openError = await shell.openPath(outcome.path)
+  if (openError) {
+    return { ok: false, error: `The update downloaded and verified, but Windows would not open it: ${openError}. It is saved at ${outcome.path}.` }
+  }
+  return {
+    ok: true,
+    message: `The version ${check.latest} installer is open. Follow its steps to finish. Your songs, schedules, settings and added Bibles are kept.${outcome.hashVerified ? ' The download matched the SHA-256 hash from GitHub.' : ''}`,
+  }
+})
+
 ipcMain.handle('get-displays', () => listDisplays())
 ipcMain.handle('voice-start', (_event, model) => voice.start(app.getPath('userData'), model, app.isPackaged))
 ipcMain.handle('voice-model-status', (_event, model) => voice.modelStatus(app.getPath('userData'), model))
@@ -512,7 +595,7 @@ ipcMain.handle('ndi-set', (_event, options) =>
   ndi.setNdi(options, () => liveWindow),
 )
 
-app.whenReady().then(() => {
+if (gotSingleInstanceLock) app.whenReady().then(() => {
   // The in-app title bar carries the menus, so drop the default native
   // menu (File Edit View Window Help). macOS keeps its own, which it
   // needs for the Edit shortcuts.
@@ -557,32 +640,26 @@ app.on('window-all-closed', () => {
 // offer the download page when it is newer than this build. Installing
 // the new Setup over the old one keeps user data, which lives in
 // userData and IndexedDB, not in the install folder. Silent on any
-// failure, and never in development.
+// failure, and never in development. Help > Search for updates runs the
+// same check on demand and can download and open the installer.
 async function checkForUpdate() {
   if (!app.isPackaged) return
-  try {
-    const response = await net.fetch(
-      'https://api.github.com/repos/toluwanibakare/true-worship/releases/latest',
-      { headers: { Accept: 'application/vnd.github+json' } },
-    )
-    if (!response.ok) return
-    const release = await response.json()
-    const latest = String(release.tag_name ?? '').replace(/^v/, '')
-    const current = app.getVersion()
-    const newer =
-      latest.split('.').map(Number).join('.') !== current &&
-      latest.localeCompare(current, undefined, { numeric: true }) > 0
-    if (!newer || !release.html_url) return
-    const { response: choice } = await dialog.showMessageBox({
-      type: 'info',
-      message: `True Worship ${latest} is available.`,
-      detail: 'Download the new installer and run it over this version. Your songs, schedules and downloaded Bibles stay where they are.',
-      buttons: ['Open download page', 'Later'],
-      defaultId: 0,
-      cancelId: 1,
-    })
-    if (choice === 0) await shell.openExternal(release.html_url)
-  } catch {
-    // Offline or GitHub unreachable: say nothing, try again next launch.
-  }
+  const check = await updater.checkForUpdate({
+    currentVersion: app.getVersion(),
+    inhouseTest: await isInhouseTestBuild(),
+    fetchImpl: (url, options) => net.fetch(url, options),
+  })
+  if (!check.ok || !check.updateAvailable || !check.releaseUrl) return
+  const detail = check.inhouseTest
+    ? 'This is the inhouse test build with every bundled translation. Updating installs the public build, which bundles only KJV and WEB. Your songs, schedules and added Bibles stay where they are.'
+    : 'Download the new installer and run it over this version. Your songs, schedules and downloaded Bibles stay where they are.'
+  const { response: choice } = await dialog.showMessageBox({
+    type: 'info',
+    message: `True Worship ${check.latest} is available.`,
+    detail,
+    buttons: ['Open download page', 'Later'],
+    defaultId: 0,
+    cancelId: 1,
+  })
+  if (choice === 0) await shell.openExternal(check.releaseUrl)
 }

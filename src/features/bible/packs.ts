@@ -170,6 +170,37 @@ export const PACKS: PackInfo[] = [
   { id: 'viet', abbr: 'Viet', name: "Vietnamese Bible (1934)", language: "Vietnamese", license: "Public Domain", coverage: "Full Bible", file: 'Viet' },
 ]
 
+// Inhouse test build only (VITE_INHOUSE_TEST=1 at build time): the extra
+// translations held locally, bundled offline from the local pack folder.
+// They are never in the public catalogue or public installer. The files
+// must be staged by scripts/bundle-packs.mjs --all; a missing file simply
+// fails its download honestly instead of pretending to be present.
+const INHOUSE_PACKS: PackInfo[] = [
+  { id: 'local-nlt', abbr: 'NLT', name: 'New Living Translation', language: 'English', license: 'Inhouse test only', coverage: 'Full Bible', file: 'en_nlt', source: 'bundled' },
+  { id: 'local-niv', abbr: 'NIV', name: 'New International Version', language: 'English', license: 'Inhouse test only', coverage: 'Full Bible', file: 'en_niv', source: 'bundled' },
+  { id: 'local-esv', abbr: 'ESV', name: 'English Standard Version', language: 'English', license: 'Inhouse test only', coverage: 'Full Bible', file: 'en_esv', source: 'bundled' },
+  { id: 'local-nkjv', abbr: 'NKJV', name: 'New King James Version', language: 'English', license: 'Inhouse test only', coverage: 'Full Bible', file: 'en_nkjv', source: 'bundled' },
+  { id: 'local-nasb', abbr: 'NASB', name: 'New American Standard Bible', language: 'English', license: 'Inhouse test only', coverage: 'Full Bible', file: 'en_nasb', source: 'bundled' },
+  { id: 'local-csb', abbr: 'CSB', name: 'Christian Standard Bible', language: 'English', license: 'Inhouse test only', coverage: 'Full Bible', file: 'en_csb', source: 'bundled' },
+  { id: 'local-amp', abbr: 'AMP', name: 'Amplified Bible', language: 'English', license: 'Inhouse test only', coverage: 'Full Bible', file: 'en_amp', source: 'bundled' },
+  { id: 'local-asv', abbr: 'ASV', name: 'American Standard Version (1901)', language: 'English', license: 'Public Domain', coverage: 'Full Bible', file: 'en_asv', source: 'bundled' },
+  { id: 'local-bsb', abbr: 'BSB', name: 'Berean Standard Bible', language: 'English', license: 'Public Domain (CC0)', coverage: 'Full Bible', file: 'en_bsb', source: 'bundled' },
+  { id: 'local-cev', abbr: 'CEV', name: 'Contemporary English Version', language: 'English', license: 'Inhouse test only', coverage: 'Full Bible', file: 'en_cev', source: 'bundled' },
+  { id: 'local-darby', abbr: 'Darby', name: 'Darby Bible (1889)', language: 'English', license: 'Public Domain', coverage: 'Full Bible', file: 'en_darby', source: 'bundled' },
+  { id: 'local-dra', abbr: 'DRC', name: 'Douay-Rheims (Challoner)', language: 'English', license: 'Public Domain', coverage: 'Full Bible', file: 'en_dra', source: 'bundled' },
+  { id: 'local-fbv', abbr: 'FBV', name: 'Free Bible Version', language: 'English', license: 'Inhouse test only', coverage: 'Full Bible', file: 'en_fbv', source: 'bundled' },
+  { id: 'local-gnv', abbr: 'Geneva', name: 'Geneva Bible (1599)', language: 'English', license: 'Public Domain', coverage: 'Full Bible', file: 'en_gnv', source: 'bundled' },
+  { id: 'local-gnt', abbr: 'GNT', name: 'Good News Translation', language: 'English', license: 'Inhouse test only', coverage: 'Full Bible', file: 'en_gnt', source: 'bundled' },
+  { id: 'local-leb', abbr: 'LEB', name: 'Lexham English Bible', language: 'English', license: 'Inhouse test only', coverage: 'Full Bible', file: 'en_leb', source: 'bundled' },
+  { id: 'local-lsv', abbr: 'LSV', name: 'Literal Standard Version', language: 'English', license: 'Inhouse test only', coverage: 'Full Bible', file: 'en_lsv', source: 'bundled' },
+  { id: 'local-bbe', abbr: 'BBE', name: 'Bible in Basic English', language: 'English', license: 'Public Domain', coverage: 'Full Bible', file: 'en_bbe', source: 'bundled' },
+  { id: 'local-ylt', abbr: 'YLT', name: "Young's Literal Translation (1898)", language: 'English', license: 'Public Domain', coverage: 'Full Bible', file: 'en_ylt98', source: 'bundled' },
+]
+
+if (import.meta.env.VITE_INHOUSE_TEST === '1') {
+  PACKS.unshift(...INHOUSE_PACKS)
+}
+
 /** What is kept for one downloaded Bible: book names, and a row per verse. */
 export type StoredPack = {
   id: string

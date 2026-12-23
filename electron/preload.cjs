@@ -41,6 +41,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
   voiceStop: () => ipcRenderer.invoke('voice-stop'),
   voiceTranscribe: (wav) => ipcRenderer.invoke('voice-transcribe', wav),
   readBundledPack: (file) => ipcRenderer.invoke('bible-pack-read', file),
+  searchForUpdates: () => ipcRenderer.invoke('update-search'),
+  downloadAndInstallUpdate: () => ipcRenderer.invoke('update-download-install'),
+  onUpdateProgress: (callback) => {
+    const listener = (_event, fraction) => callback(fraction)
+    ipcRenderer.on('update-progress', listener)
+    return () => ipcRenderer.removeListener('update-progress', listener)
+  },
   ndiStatus: () => ipcRenderer.invoke('ndi-status'),
   setNdi: (options) => ipcRenderer.invoke('ndi-set', options),
 })
