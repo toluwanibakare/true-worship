@@ -61,11 +61,12 @@ if (all) {
 }
 
 if (all) {
-  // Extra locally held packs (en_nlt, en_niv and friends) stage too when
+  // Extra locally held packs (en_nlt, en_niv, other languages and friends) stage too when
   // the local folder actually has them. Absent files are reported, never
   // invented: the manifest below says exactly what is inside.
   for (const name of readdirSync(source)) {
-    if (!/^en_[a-z0-9]+\.json$/i.test(name)) continue
+    if (!/\.json$/i.test(name)) continue
+    if (['book_names.json', 'index.json', 'MANIFEST.json'].includes(name)) continue
     const file = name.replace(/\.json$/i, '')
     if (!staged.includes(file)) stage(file, path.join(source, name))
   }

@@ -103,3 +103,11 @@ the 109 catalogue packs (851.6 MB) and no en_*.json files, so NLT and
 the other en_* texts were not inside that build. They stage
 automatically once the en_*.json files are in the source folder.
 Never commit staged packs or publish an inhouse installer.
+
+Update 2026-12-23: the inhouse pack list now covers every locally held
+version, not only the first 19 en_* entries. Extra English versions and
+other-language versions from the local index are listed behind
+VITE_INHOUSE_TEST=1, and bundle-packs --all stages any extra pack JSON
+in the source folder (book_names.json, index.json and MANIFEST.json are
+metadata and are skipped). Staged packs stay gitignored, never committed
+and never published.
